@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayLabel, formatCompact, formatNumber, formatVND, monthLabel, parseAmount, shiftMonth, toISODate } from './format'
+import { dayLabel, formatCompact, formatNumber, formatVND, monthLabel, parseAmount, shiftMonth, toISODate, fullDayLabel, monthGrid, WEEKDAYS } from './format'
 
 // Intl dùng khoảng trắng không ngắt (U+00A0) trước ₫
 const norm = (s: string) => s.replace(/\s/g, ' ')
@@ -44,5 +44,26 @@ describe('ngày tháng', () => {
     expect(dayLabel('2027-01-01', '2027-01-01')).toBe('Hôm nay')
     expect(dayLabel('2026-12-31', '2027-01-01')).toBe('Hôm qua')
     expect(dayLabel('2026-12-20', '2026-12-23')).toMatch(/, 20\/12$/)
+  })
+})
+
+describe('lịch chọn ngày', () => {
+  it('nhãn đủ thứ, ngày, năm', () => {
+    expect(fullDayLabel('2026-12-25', '2026-12-25')).toBe('Hôm nay, 25/12/2026')
+    expect(fullDayLabel('2026-12-24', '2026-12-25')).toBe('Hôm qua, 24/12/2026')
+    expect(fullDayLabel('2026-12-21', '2026-12-25')).toBe('Thứ Hai, 21/12/2026')
+  })
+
+  it('ngày nằm đúng cột thứ, tuần bắt đầu từ thứ Hai', () => {
+    const col = (month: string, iso: string) => WEEKDAYS[monthGrid(month).indexOf(iso) % 7]
+    expect(col('2026-12', '2026-12-01')).toBe('T3')
+    expect(col('2026-12', '2026-12-25')).toBe('T6')
+    expect(col('2026-11', '2026-11-01')).toBe('CN') // ngày 1 rơi vào Chủ Nhật
+    expect(col('2027-02', '2027-02-01')).toBe('T2') // ngày 1 rơi vào thứ Hai
+  })
+
+  it('đủ số ngày, kể cả tháng 2 năm nhuận', () => {
+    const days = (month: string) => monthGrid(month).filter(Boolean).length
+    expect([days('2026-12'), days('2026-11'), days('2026-02'), days('2028-02')]).toEqual([31, 30, 28, 29])
   })
 })

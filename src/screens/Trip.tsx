@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { DateField } from '../components/DateField'
 import { CategoryBars } from '../components/Charts'
 import { AmountInput, EmptyState, Segmented, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
@@ -353,7 +354,7 @@ function TripExpenseForm({ bundle, expense, onClose }: { bundle: TripBundle; exp
 
         <div className="field">
           <label htmlFor="te-date">Ngày</label>
-          <input id="te-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField id="te-date" label="Ngày" value={date} onChange={setDate} />
         </div>
 
         {error && (
@@ -619,7 +620,7 @@ function SettlementForm({
         </div>
         <div className="field">
           <label htmlFor="st-date">Ngày</label>
-          <input id="st-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField id="st-date" label="Ngày" value={date} onChange={setDate} />
         </div>
         {error && (
           <p className="form-error" role="alert">

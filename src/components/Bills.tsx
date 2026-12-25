@@ -17,6 +17,7 @@ import {
 import { budgetAlert } from '../lib/budgetAlert'
 import { currentMonth, formatCompact, formatVND, monthLabel, monthOf, shiftMonth, shortDate, shortMonthLabel, todayISO } from '../lib/format'
 import { useUI } from '../ui'
+import { DateField } from './DateField'
 import { AmountInput } from './Controls'
 import { StatusIcon } from './Icon'
 import { Sheet } from './Sheet'
@@ -533,7 +534,7 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
           </div>
           <div className="field">
             <label htmlFor="pay-date">Ngày trả</label>
-            <input id="pay-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateField id="pay-date" label="Ngày trả" value={date} onChange={setDate} />
           </div>
         </div>
         <div className="field">

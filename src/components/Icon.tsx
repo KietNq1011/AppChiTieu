@@ -15,6 +15,7 @@ const PATHS = {
       <path d="M16 14h.01" />
     </>
   ),
+  calendar: <path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 11h16M8 3v4M16 3v4" />,
   plus: <path d="M12 5v14M5 12h14" />,
   settings: (
     <>

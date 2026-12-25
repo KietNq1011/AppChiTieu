@@ -5,6 +5,7 @@ import { useLookup } from '../hooks'
 import { budgetAlert } from '../lib/budgetAlert'
 import { formatCompact, monthLabel, todayISO } from '../lib/format'
 import { useUI, type TxDraft } from '../ui'
+import { DateField } from './DateField'
 import { AmountInput, Segmented } from './Controls'
 import { Sheet } from './Sheet'
 
@@ -221,7 +222,7 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
 
         <div className="field">
           <label htmlFor="tx-date">Ngày</label>
-          <input id="tx-date" type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required />
+          <DateField id="tx-date" label="Ngày" value={date} onChange={setDate} />
         </div>
 
         <div className="field">

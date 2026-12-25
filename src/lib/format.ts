@@ -81,3 +81,20 @@ export function dayLabel(iso: string, today = todayISO()): string {
   const wd = weekday.format(d)
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
 }
+
+/** "Hôm nay, 25/12/2026" | "Thứ Hai, 21/12/2026" */
+export function fullDayLabel(iso: string, today = todayISO()): string {
+  const day = dayLabel(iso, today)
+  return day.includes(',') ? `${day}/${iso.slice(0, 4)}` : `${day}, ${shortDate(iso)}/${iso.slice(0, 4)}`
+}
+
+/** Tên cột của lịch, tuần bắt đầu từ thứ Hai */
+export const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+/** Các ô của lịch tháng: null = ô trống trước ngày 1 */
+export function monthGrid(month: string): (string | null)[] {
+  const [y, m] = month.split('-').map(Number)
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7
+  const days = new Date(y, m, 0).getDate()
+  return [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => `${month}-${pad(i + 1)}`)]
+}

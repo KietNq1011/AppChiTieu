@@ -1157,6 +1157,61 @@ a.btn {
 .history-table td:nth-child(2) {
   text-align: left;
 }
+.date-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  text-align: left;
+}
+.date-btn svg {
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.cal {
+  scroll-margin-bottom: 16px; /* mở ra không dính sát đáy màn hình */
+  margin-top: 8px;
+  padding: 4px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.cal .month-picker {
+  min-height: 52px; /* đủ chỗ cho dòng "Về tháng này" */
+  margin: 0;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto repeat(6, 42px); /* luôn đủ 6 tuần để đổi tháng không nhảy chiều cao */
+  gap: 2px;
+  text-align: center;
+}
+.cal-head {
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.cal-day {
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.cal-day[aria-current='date'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
+.cal-day[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
 .sheet-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
