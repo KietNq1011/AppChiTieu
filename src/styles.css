@@ -691,6 +691,17 @@ main {
   background: var(--surface-2);
   font-size: 16px; /* >=16px để iOS không tự zoom */
 }
+/* iPhone: ô ngày/tháng kiểu gốc rộng hơn khung (cộng thêm padding + viền) làm cả bảng bị kéo ngang */
+input[type='date'].input,
+input[type='month'].input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+.input::-webkit-date-and-time-value {
+  text-align: left;
+}
 .amount-input {
   display: flex;
   align-items: baseline;
@@ -840,6 +851,7 @@ main {
   font-size: 17px;
 }
 .sheet-body {
+  overflow-x: hidden; /* chỉ cuộn dọc */
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 16px;

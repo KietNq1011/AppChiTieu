@@ -84,6 +84,20 @@ const SEED_V1 = `new Promise((resolve, reject) => {
   req.onerror = () => reject(req.error)
 })`
 
+// iPhone: ô ngày/tháng còn kiểu gốc của hệ điều hành thì bề rộng bị cộng thêm phần đệm + viền (như box-sizing: content-box).
+// Giả lập điều đó rồi kiểm tra bảng không kéo ngang được.
+async function checkNoSideScroll(label) {
+  const r = await ev(`(() => {
+    const dates = [...$sheet().querySelectorAll('input[type=date], input[type=month]')]
+    for (const el of dates) if (getComputedStyle(el).appearance !== 'none') el.style.boxSizing = 'content-box'
+    const b = $sheet().querySelector('.sheet-body')
+    const res = { dates: dates.length, thua: b.scrollWidth - b.clientWidth, keoNgang: getComputedStyle(b).overflowX !== 'hidden' }
+    for (const el of dates) el.style.boxSizing = ''
+    return res
+  })()`)
+  check(`iPhone: ${label} không bị kéo ngang`, r.dates > 0 && r.thua <= 0 && !r.keoNgang, JSON.stringify(r))
+}
+
 try {
   await send('Page.enable'); await send('Runtime.enable')
   await fixClock(send)
@@ -127,6 +141,7 @@ try {
   if (day <= 5 || dueNet > dim) throw new Error('Kịch bản cần ngày 6..' + (dim - 6) + ', hôm nay ' + day)
   await addBill('Tiền nhà', null, '5000000', 5)
   check('Gợi ý "Tiền nhà" chọn sẵn danh mục Nhà ở', (await ev(`$sheet().querySelector('.cat-btn[aria-checked=true]')?.textContent`))?.includes('Nhà ở'))
+  await checkNoSideScroll('form chi phí cố định')
   await shot('b02-bill-form')
   await step(`$btn('Lưu', $sheet())`, 600)
   await addBill('Tiền điện', null, '500000', dueElec)
@@ -160,6 +175,7 @@ try {
   const linkBox = await ev(`$text('.link-box')`)
   check('Gợi ý gắn: có "Trả tiền nhà" 03/'+mm+', không có Ăn uống', linkBox.includes('Trả tiền nhà') && linkBox.includes('03/' + mm) && !linkBox.includes('Ăn uống cả tháng'), linkBox)
   check('Sheet "Trả: Tiền nhà" điền sẵn 5.000.000 + ghi chú', (await ev(`$sheet().querySelector('h2').textContent`)) === 'Trả: Tiền nhà' && (await ev(`document.querySelector('#pay-amount').value`)) === '5.000.000' && (await ev(`document.querySelector('#pay-note').value`)).startsWith('Tiền nhà – tháng'))
+  await checkNoSideScroll('bảng "Đã trả"')
   await shot('b05-pay-sheet')
   await step(`[...document.querySelectorAll('.link-row')].find(r => r.textContent.includes('Trả tiền nhà')).querySelector('button').click()`, 700)
   check('Toast "Đã gắn"', (await ev(`$text('.toast')`)).includes('Đã gắn khoản 5.000.000'), await ev(`$text('.toast')`))
@@ -214,6 +230,7 @@ try {
   await step(`[...document.querySelectorAll('.tx-row')].find(r => r.textContent.includes('Trả tiền nhà')).click()`)
   const form = await ev(`$sheet().innerText`)
   check('Form giao dịch (khoản đã gắn): ghi "Trả chi phí cố định: Tiền nhà", ẩn chọn loại, có Bỏ gắn', form.includes('Trả chi phí cố định: Tiền nhà') && form.includes('Bỏ gắn') && !(await ev(`!!$sheet().querySelector('.segmented')`)))
+  await checkNoSideScroll('form giao dịch')
   await shot('b09-tx-form')
   await step(`$btn('Bỏ gắn', $sheet())`, 700)
   check('Toast bỏ gắn -> "chưa trả"', (await ev(`$text('.toast')`)).includes('chưa trả'), await ev(`$text('.toast')`))
