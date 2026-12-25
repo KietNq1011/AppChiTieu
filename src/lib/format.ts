@@ -1,0 +1,83 @@
+const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 })
+const int = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })
+const oneDecimal = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 })
+const weekday = new Intl.DateTimeFormat('vi-VN', { weekday: 'long' })
+
+/** 1250000 -> "1.250.000 ₫" */
+export const formatVND = (n: number) => vnd.format(Math.round(n))
+/** Có dấu: "+500.000 ₫" / "−300.000 ₫" / "0 ₫" */
+export const formatSignedVND = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + formatVND(Math.abs(n))
+
+/** 1250000 -> "1.250.000" */
+export const formatNumber = (n: number) => int.format(Math.round(n))
+
+/** Rút gọn cho trục biểu đồ: 1500000 -> "1,5 tr" */
+export function formatCompact(n: number): string {
+  const abs = Math.abs(n)
+  const sign = n < 0 ? '-' : ''
+  if (abs >= 1e9) return `${sign}${oneDecimal.format(abs / 1e9)} tỷ`
+  if (abs >= 1e6) return `${sign}${oneDecimal.format(abs / 1e6)} tr`
+  if (abs >= 1e3) return `${sign}${oneDecimal.format(abs / 1e3)}k`
+  return `${sign}${abs}`
+}
+
+/** Chỉ giữ chữ số, tối đa 13 chữ số (< 10.000 tỷ) để an toàn với Number. */
+export function parseAmount(input: string): number {
+  const digits = input.replace(/\D/g, '').replace(/^0+/, '').slice(0, 13)
+  return digits ? Number(digits) : 0
+}
+
+// ---- Ngày tháng: luôn dùng giờ địa phương, không dùng toISOString() (lệch UTC) ----
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+export function toISODate(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function parseISODate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+export const todayISO = () => toISODate(new Date())
+export const monthOf = (isoDate: string) => isoDate.slice(0, 7)
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
+export const currentMonth = () => monthOf(todayISO())
+
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number)
+  const d = new Date(y, m - 1 + delta, 1)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+}
+
+/** "2026-12" -> "Tháng 12/2026" */
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-')
+  return `Tháng ${Number(m)}/${y}`
+}
+
+/** "2026-12" -> "T12" */
+export const shortMonthLabel = (month: string) => `T${Number(month.slice(5, 7))}`
+
+/** "2026-12-22" -> "22/12" */
+export const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
+
+/** "20/12 – 23/12/2026" | "20/12/2026" | "" */
+export function dateRangeLabel(from?: string, to?: string): string {
+  if (!from || !to) return ''
+  if (from === to) return `${shortDate(from)}/${from.slice(0, 4)}`
+  const sameYear = from.slice(0, 4) === to.slice(0, 4)
+  return `${shortDate(from)}${sameYear ? '' : `/${from.slice(0, 4)}`} – ${shortDate(to)}/${to.slice(0, 4)}`
+}
+
+/** "Hôm nay" | "Hôm qua" | "Thứ Hai, 21/12" */
+export function dayLabel(iso: string, today = todayISO()): string {
+  if (iso === today) return 'Hôm nay'
+  const y = parseISODate(today)
+  y.setDate(y.getDate() - 1)
+  if (iso === toISODate(y)) return 'Hôm qua'
+  const d = parseISODate(iso)
+  const wd = weekday.format(d)
+  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
+}

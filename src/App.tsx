@@ -1,0 +1,150 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Icon, type IconName } from './components/Icon'
+import { SheetSyncNotifier } from './components/SheetSync'
+import { TransactionForm } from './components/TransactionForm'
+import { useToday } from './hooks'
+import { monthOf } from './lib/format'
+import { Budgets } from './screens/Budgets'
+import { GroupList } from './screens/Group'
+import { Overview } from './screens/Overview'
+import { Settings } from './screens/Settings'
+import { Stats } from './screens/Stats'
+import { Transactions } from './screens/Transactions'
+import { TripDetail, TripTxNotice } from './screens/Trip'
+import { Wallets } from './screens/Wallets'
+import { UIContext, type TxDraft, type UIApi } from './ui'
+
+const TABS: { path: string; label: string; icon: IconName }[] = [
+  { path: '/', label: 'Tổng quan', icon: 'home' },
+  { path: '/giao-dich', label: 'Giao dịch', icon: 'list' },
+  { path: '/thong-ke', label: 'Thống kê', icon: 'chart' },
+  { path: '/ngan-sach', label: 'Ngân sách', icon: 'budget' },
+  { path: '/vi', label: 'Ví', icon: 'wallet' },
+]
+const ROUTES = new Set([...TABS.map((t) => t.path), '/cai-dat', '/di-chung', '/co-dinh'])
+const TRIP_ROUTE = /^\/chuyen-di\/(\d+)$/
+/** Màn có FAB "Thêm giao dịch" chung (màn Đi chung, Cố định có FAB riêng) */
+const GLOBAL_FAB = new Set(TABS.map((t) => t.path))
+
+/** Router tối giản bằng hash (#/...) — chạy được trên mọi static host, không cần cấu hình server. */
+function useHashRoute(): string {
+  const read = () => {
+    const p = location.hash.slice(1) || '/'
+    return ROUTES.has(p) || TRIP_ROUTE.test(p) ? p : '/'
+  }
+  const [route, setRoute] = useState(read)
+  useEffect(() => {
+    const onChange = () => setRoute(read())
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  return route
+}
+
+function Toast({ text, onDone }: { text: string; onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 3500)
+    return () => clearTimeout(t)
+  }, [onDone])
+  return (
+    <div className="toast" role="status" aria-live="polite" onClick={onDone}>
+      {text}
+    </div>
+  )
+}
+
+export default function App() {
+  const route = useHashRoute()
+  const thisMonth = monthOf(useToday())
+  const [month, setMonth] = useState(thisMonth)
+  const lastThisMonth = useRef(thisMonth)
+  // Sang tháng mới khi app vẫn mở: nếu đang xem tháng hiện tại thì chuyển theo
+  useEffect(() => {
+    const prev = lastThisMonth.current
+    if (prev === thisMonth) return
+    lastThisMonth.current = thisMonth
+    setMonth((m) => (m === prev ? thisMonth : m))
+  }, [thisMonth])
+  const [txDraft, setTxDraft] = useState<TxDraft | null>(null)
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+
+  const ui = useMemo<UIApi>(
+    () => ({
+      openTx: (draft = {}) => setTxDraft(draft),
+      toast: (text) => setToast({ id: Date.now(), text }),
+    }),
+    [],
+  )
+  const closeTx = useCallback(() => setTxDraft(null), [])
+  const clearToast = useCallback(() => setToast(null), [])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [route])
+
+  const tripMatch = TRIP_ROUTE.exec(route)
+  // Đi chung nằm trong mục Thống kê, Cố định nằm trong mục Ngân sách trên thanh điều hướng
+  const navRoute = tripMatch || route === '/di-chung' ? '/thong-ke' : route === '/co-dinh' ? '/ngan-sach' : route
+
+  let screen
+  switch (tripMatch ? '/chuyen-di' : route) {
+    case '/chuyen-di':
+      screen = <TripDetail key={tripMatch![1]} tripId={Number(tripMatch![1])} />
+      break
+    case '/di-chung':
+      screen = <GroupList />
+      break
+    case '/giao-dich':
+      screen = <Transactions month={month} setMonth={setMonth} />
+      break
+    case '/thong-ke':
+      screen = <Stats month={month} setMonth={setMonth} />
+      break
+    case '/ngan-sach':
+      screen = <Budgets month={month} setMonth={setMonth} tab="limits" />
+      break
+    case '/co-dinh':
+      screen = <Budgets month={month} setMonth={setMonth} tab="fixed" />
+      break
+    case '/vi':
+      screen = <Wallets />
+      break
+    case '/cai-dat':
+      screen = <Settings />
+      break
+    default:
+      screen = <Overview month={month} setMonth={setMonth} />
+  }
+
+  return (
+    <UIContext.Provider value={ui}>
+      <div className="app">{screen}</div>
+
+      {GLOBAL_FAB.has(route) && (
+        <button type="button" className="fab" aria-label="Thêm giao dịch" onClick={() => ui.openTx()}>
+          <Icon name="plus" size={28} />
+        </button>
+      )}
+
+      <nav className="bottom-nav" aria-label="Điều hướng chính">
+        <div className="bottom-nav-inner">
+          {TABS.map((t) => (
+            <a key={t.path} href={`#${t.path}`} className="nav-item" aria-current={navRoute === t.path ? 'page' : undefined}>
+              <Icon name={t.icon} size={22} />
+              <span>{t.label}</span>
+            </a>
+          ))}
+        </div>
+      </nav>
+
+      {txDraft &&
+        (txDraft.tripId != null ? (
+          <TripTxNotice draft={txDraft} onClose={closeTx} />
+        ) : (
+          <TransactionForm draft={txDraft} onClose={closeTx} />
+        ))}
+      {toast && <Toast key={toast.id} text={toast.text} onDone={clearToast} />}
+      <SheetSyncNotifier />
+    </UIContext.Provider>
+  )
+}

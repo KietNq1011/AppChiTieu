@@ -1,0 +1,10 @@
+# Dùng khi deploy từ Git hoặc Netlify CLI. Kéo thả thư mục dist (Netlify Drop) thì không cần file này.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Cùng bản Node đang dùng để phát triển
+  NODE_VERSION = "24"
+  # Client ID Google: khai báo trong Netlify → Site configuration → Environment variables,
+  # tên VITE_GOOGLE_CLIENT_ID (không cần ghi vào đây)
