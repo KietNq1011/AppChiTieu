@@ -92,15 +92,18 @@ export function SyncCard() {
         Đồng bộ bằng file
       </h2>
       <p className="hint">Không muốn dùng Google? Gộp dữ liệu giữa điện thoại và máy tính bằng file:</p>
-      <ol className="steps hint">
-        <li>
-          Máy đang có dữ liệu mới: bấm <strong>Gửi dữ liệu</strong> → gửi file qua Zalo, email, Drive…
-        </li>
-        <li>
-          Máy kia: bấm <strong>Nhận &amp; gộp</strong> → chọn file đó.
-        </li>
-        <li>Làm ngược lại một lần để 2 máy giống nhau.</li>
-      </ol>
+      <details className="fold">
+        <summary>Cách làm</summary>
+        <ol className="steps hint">
+          <li>
+            Máy đang có dữ liệu mới: bấm <strong>Gửi dữ liệu</strong> → gửi file qua Zalo, email, Drive…
+          </li>
+          <li>
+            Máy kia: bấm <strong>Nhận &amp; gộp</strong> → chọn file đó.
+          </li>
+          <li>Làm ngược lại một lần để 2 máy giống nhau.</li>
+        </ol>
+      </details>
       <div className="stack">
         <button type="button" className="btn btn-primary btn-block" onClick={onSend}>
           <Icon name="share" size={18} /> Gửi dữ liệu sang máy khác

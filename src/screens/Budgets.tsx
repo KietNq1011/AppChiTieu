@@ -3,6 +3,7 @@ import { BillRow, BillSheets, type BillSheetState } from '../components/Bills'
 import { AmountInput, EmptyState, MonthPicker, Segmented, TopBar } from '../components/Controls'
 import { Icon, StatusIcon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
+import { CategoryTile } from '../components/Tile'
 import { db, type Budget, type Category } from '../db'
 import { useBills, useBillTransactions, useBudgets, useLookup, useToday, useTransactionsBetween } from '../hooks'
 import { fixedSummary, monthBills } from '../lib/bills'
@@ -148,20 +149,21 @@ function Limits({ month }: { month: string }) {
           <ul className="plain-list">
             {withBudget.map(({ cat, budget, limit, carryIn, spent, level }) => (
               <li key={cat.id}>
-                <button type="button" className="meter-row" onClick={() => setEditing(cat)}>
-                  <div className="meter-head">
-                    <span>
-                      <span aria-hidden="true">{cat.icon}</span> {cat.name}
+                <button type="button" className="meter-row tile-row" onClick={() => setEditing(cat)}>
+                  <CategoryTile category={cat} small />
+                  <span className="tile-body">
+                    <span className="meter-head">
+                      <span>{cat.name}</span>
+                      <span className="tabnum">
+                        {formatVND(spent)} / {formatVND(limit)}
+                      </span>
                     </span>
-                    <span className="tabnum">
-                      {formatVND(spent)} / {formatVND(limit)}
+                    <Meter spent={spent} limit={limit} level={level} />
+                    <span className="meter-foot">
+                      <BudgetFoot spent={spent} limit={limit} level={level} />
                     </span>
-                  </div>
-                  <Meter spent={spent} limit={limit} level={level} />
-                  <div className="meter-foot">
-                    <BudgetFoot spent={spent} limit={limit} level={level} />
-                  </div>
-                  <CarryLine budget={budget} carryIn={carryIn} month={month} />
+                    <CarryLine budget={budget} carryIn={carryIn} month={month} />
+                  </span>
                 </button>
               </li>
             ))}
@@ -178,8 +180,8 @@ function Limits({ month }: { month: string }) {
             {without.map(({ cat, spent }) => (
               <li key={cat.id}>
                 <button type="button" className="list-row" onClick={() => setEditing(cat)}>
-                  <span>
-                    <span aria-hidden="true">{cat.icon}</span> {cat.name}
+                  <span className="row-name">
+                    <CategoryTile category={cat} small /> {cat.name}
                   </span>
                   <span className="muted tabnum">{spent ? `đã chi ${formatVND(spent)}` : ''}</span>
                   <span className="link">Đặt</span>
@@ -213,7 +215,6 @@ function FixedBills({ month }: { month: string }) {
   const overdue = statuses.filter((s) => s.state === 'overdue').length
   const shown = new Set(statuses.map((s) => s.bill.id))
   const others = bills.filter((b) => !shown.has(b.id))
-  const iconOf = (categoryId: number) => categoryById.get(categoryId)?.icon ?? '🧾'
   const add = () => setSheet({ mode: 'form', month })
 
   return (
@@ -269,7 +270,7 @@ function FixedBills({ month }: { month: string }) {
               <BillRow
                 key={s.bill.id}
                 s={s}
-                icon={iconOf(s.bill.categoryId)}
+                category={categoryById.get(s.bill.categoryId)}
                 onOpen={() => setSheet({ mode: 'detail', billId: s.bill.id, month })}
                 onPay={() => setSheet({ mode: 'pay', billId: s.bill.id, month })}
               />
@@ -287,9 +288,12 @@ function FixedBills({ month }: { month: string }) {
             {others.map((b) => (
               <li key={b.id}>
                 <button type="button" className="list-row" onClick={() => setSheet({ mode: 'form', billId: b.id, month })}>
-                  <span>
-                    <span aria-hidden="true">{iconOf(b.categoryId)}</span> {b.name}
-                    <span className="muted"> · {!b.active ? 'Tạm dừng' : `Từ ${monthLabel(b.startMonth).toLowerCase()}`}</span>
+                  <span className="row-name">
+                    <CategoryTile category={categoryById.get(b.categoryId)} fallback="🧾" small />
+                    <span>
+                      {b.name}
+                      <span className="muted"> · {!b.active ? 'Tạm dừng' : `Từ ${monthLabel(b.startMonth).toLowerCase()}`}</span>
+                    </span>
                   </span>
                   <span className="muted tabnum">{formatVND(b.amount)}</span>
                 </button>
@@ -356,12 +360,12 @@ function BudgetForm({ category, budget, onClose }: { category: Category; budget?
             </div>
           </>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {budget && (
             <button type="button" className="btn btn-danger" onClick={onRemove}>
               Bỏ hạn mức

@@ -181,6 +181,30 @@ export function spendable(monthTxs: Transaction[], statuses: BillStatus[], month
   return result
 }
 
+export interface TodayBudget {
+  /** Mức chi linh hoạt của riêng hôm nay = số còn lại đầu ngày chia đều cho các ngày còn lại (kể cả hôm nay) */
+  allowance: number
+  /** Chi linh hoạt đã ghi hôm nay (không gồm chi cố định) */
+  spentToday: number
+  /** allowance − spentToday; âm = hôm nay đã tiêu quá mức */
+  left: number
+  /** Mức mỗi ngày từ ngày mai; undefined = hôm nay là ngày cuối tháng */
+  nextPerDay?: number
+}
+
+/** "Hôm nay còn tiêu được". null khi không phải tháng hiện tại. */
+export function todayBudget(s: Spendable, monthTxs: Transaction[], today = todayISO()): TodayBudget | null {
+  if (!s.daysRemaining) return null
+  const spentToday = splitFixedFlexible(monthTxs.filter((t) => t.date === today)).flexible
+  const allowance = Math.max(0, Math.floor((s.left + spentToday) / s.daysRemaining))
+  return {
+    allowance,
+    spentToday,
+    left: allowance - spentToday,
+    nextPerDay: s.daysRemaining > 1 ? Math.max(0, Math.floor(s.left / (s.daysRemaining - 1))) : undefined,
+  }
+}
+
 /** Lần trả gần nhất trước tháng `month` (để gợi ý số tiền, VD tiền điện tháng trước). */
 export function lastPayment(bill: Bill, billTxs: Transaction[], month: string): Transaction | undefined {
   return billTxs

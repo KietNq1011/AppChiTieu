@@ -3,6 +3,7 @@ import type { Lookup } from '../hooks'
 import { totals } from '../lib/finance'
 import { dayLabel, formatVND } from '../lib/format'
 import { useUI } from '../ui'
+import { CategoryTile, Tile } from './Tile'
 
 export function TxAmount({ tx }: { tx: Transaction }) {
   if (tx.kind === 'income') return <span className="tx-amount amt-income">+{formatVND(tx.amount)}</span>
@@ -18,16 +19,13 @@ export function TxRow({ tx, lookup, showDate }: { tx: Transaction; lookup: Looku
 
   const isTransfer = tx.kind === 'transfer'
   const title = isTransfer ? 'Chuyển tiền' : (cat?.name ?? 'Không rõ')
-  const icon = isTransfer ? '🔁' : (cat?.icon ?? '❔')
   const walletText = isTransfer ? `${wallet?.name ?? '?'} → ${toWallet?.name ?? '?'}` : wallet?.name
   const sub = [showDate ? dayLabel(tx.date) : null, walletText, tx.note].filter(Boolean).join(' · ')
 
   return (
     <li>
       <button type="button" className="tx-row" onClick={() => ui.openTx({ ...tx })}>
-        <span className="tx-icon" aria-hidden="true">
-          {icon}
-        </span>
+        {isTransfer ? <Tile icon="🔁" /> : <CategoryTile category={cat} />}
         <span className="tx-main">
           <span className="tx-title">{title}</span>
           <span className="tx-sub">{sub}</span>

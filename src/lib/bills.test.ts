@@ -16,6 +16,7 @@ import {
   spendableCarryIn,
   spendableChained,
   spendableStatuses,
+  todayBudget,
 } from './bills'
 
 const bill = (p: Partial<Bill> & Pick<Bill, 'id'>): Bill => ({
@@ -116,6 +117,31 @@ describe('tổng hợp tháng', () => {
     expect(s.daysRemaining).toBe(9) // 23..31
     expect(s.perDay).toBe(Math.floor(11_500_000 / 9))
     expect(spendable(monthTxs, [], '2026-11', today).daysRemaining).toBeUndefined()
+  })
+
+  it('hôm nay còn tiêu được: chia đều số còn lại đầu ngày, rồi trừ khoản đã tiêu hôm nay', () => {
+    const t = '2026-12-22' // còn 10 ngày
+    const base = [tx({ kind: 'income', amount: 1_000_000, date: '2026-12-01' })]
+    const at = (...more: Transaction[]) => {
+      const txs = [...base, ...more]
+      return todayBudget(spendable(txs, [], '2026-12', t), txs, t)
+    }
+    expect(at()).toEqual({ allowance: 100_000, spentToday: 0, left: 100_000, nextPerDay: Math.floor(1_000_000 / 9) })
+    // Tiêu hôm nay trừ thẳng vào hôm nay, mức của hôm nay không đổi
+    expect(at(tx({ kind: 'expense', amount: 30_000, date: t }))).toMatchObject({ allowance: 100_000, spentToday: 30_000, left: 70_000 })
+    // Tiêu quá: hôm nay âm, các ngày sau chia lại phần còn lại
+    expect(at(tx({ kind: 'expense', amount: 190_000, date: t }))).toMatchObject({ left: -90_000, nextPerDay: 90_000 })
+    // Trả chi cố định hôm nay không tính là "tiêu hôm nay"
+    expect(at(tx({ kind: 'expense', amount: 500_000, date: t, billId: 1, billMonth: '2026-12' }))).toMatchObject({ allowance: 50_000, spentToday: 0 })
+  })
+
+  it('hôm nay còn tiêu được: ngày cuối tháng, đã âm, và tháng khác', () => {
+    const income = tx({ kind: 'income', amount: 100_000, date: '2026-12-01' })
+    const last = '2026-12-31'
+    expect(todayBudget(spendable([income], [], '2026-12', last), [income], last)).toEqual({ allowance: 100_000, spentToday: 0, left: 100_000, nextPerDay: undefined })
+    const spent = [income, tx({ kind: 'expense', amount: 300_000, date: '2026-12-10' })]
+    expect(todayBudget(spendable(spent, [], '2026-12', '2026-12-20'), spent, '2026-12-20')).toMatchObject({ allowance: 0, left: 0, nextPerDay: 0 })
+    expect(todayBudget(spendable(spent, [], '2026-12', '2027-01-05'), spent, '2027-01-05')).toBeNull()
   })
 
   it('còn tiêu được tháng hiện tại trừ cả khoản quá hạn tháng trước chưa trả', () => {

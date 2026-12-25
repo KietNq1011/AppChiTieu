@@ -81,7 +81,7 @@ async function addTx(d, amount, catName, note) {
 }
 async function addCategory(d, name) {
   await d.step(`location.hash = '#/cai-dat'`, 600)
-  await d.step(`$btn('Thêm danh mục')`)
+  await d.step(`document.querySelector('[aria-label="Thêm danh mục"]').click()`)
   await d.step(`$set('#c-name', '${name}')`, 200)
   await d.step(`$btn('Lưu', $sheet())`, 600)
 }

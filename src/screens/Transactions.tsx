@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { EmptyState, MonthPicker, Segmented, TopBar } from '../components/Controls'
+import { Icon } from '../components/Icon'
 import { TxGroupedList } from '../components/TxList'
 import type { TxKind } from '../db'
 import { useLookup, useMonthTransactions } from '../hooks'
@@ -21,6 +22,14 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
   const [kind, setKind] = useState<KindFilter>('all')
   const [walletId, setWalletId] = useState<number | 'all'>('all')
   const [query, setQuery] = useState('')
+  const [showFilter, setShowFilter] = useState(false)
+
+  /** Đóng = bỏ lọc, để không có bộ lọc nào đang chạy mà không nhìn thấy */
+  function toggleFilter() {
+    setWalletId('all')
+    setQuery('')
+    setShowFilter((s) => !s)
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('vi')
@@ -41,33 +50,42 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
 
   return (
     <>
-      <TopBar title="Giao dịch" />
+      <TopBar
+        title="Giao dịch"
+        right={
+          <button type="button" className="icon-btn" aria-label="Tìm và lọc theo ví" aria-expanded={showFilter} onClick={toggleFilter}>
+            <Icon name={showFilter ? 'close' : 'search'} />
+          </button>
+        }
+      />
       <main>
         <MonthPicker month={month} onChange={setMonth} />
         <Segmented label="Lọc theo loại" value={kind} options={KIND_FILTERS} onChange={setKind} />
-        <div className="row-2" style={{ marginTop: 10 }}>
-          <select
-            className="input"
-            aria-label="Lọc theo ví"
-            value={walletId}
-            onChange={(e) => setWalletId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-          >
-            <option value="all">Tất cả ví</option>
-            {lookup.wallets.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.icon} {w.name}
-              </option>
-            ))}
-          </select>
-          <input
-            className="input"
-            type="search"
-            placeholder="Tìm ghi chú…"
-            aria-label="Tìm theo ghi chú hoặc danh mục"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
+        {showFilter && (
+          <div className="row-2 filter-row">
+            <select
+              className="input"
+              aria-label="Lọc theo ví"
+              value={walletId}
+              onChange={(e) => setWalletId(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            >
+              <option value="all">Tất cả ví</option>
+              {lookup.wallets.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.icon} {w.name}
+                </option>
+              ))}
+            </select>
+            <input
+              className="input"
+              type="search"
+              placeholder="Tìm ghi chú…"
+              aria-label="Tìm theo ghi chú hoặc danh mục"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        )}
 
         <p className="summary-line">
           {filtered.length} giao dịch · Thu{' '}

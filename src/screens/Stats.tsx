@@ -271,12 +271,12 @@ function SpendCarrySheet({ carryFrom, onClose }: { carryFrom?: string; onClose: 
             <p className="hint">Nên chọn tháng đã ghi đủ thu nhập và chi tiêu, nếu không số dư đầu kỳ sẽ bị âm.</p>
           </div>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           <button type="submit" className="btn btn-primary">
             Lưu
           </button>

@@ -250,12 +250,12 @@ export function TripForm({ bundle, onClose }: { bundle?: TripBundle; onClose: ()
           </label>
         )}
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {isEdit && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               Xóa

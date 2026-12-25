@@ -8,6 +8,7 @@ import { useUI, type TxDraft } from '../ui'
 import { DateField } from './DateField'
 import { AmountInput, Segmented } from './Controls'
 import { Sheet } from './Sheet'
+import { CategoryPicker } from './Tile'
 
 const LAST_WALLET_KEY = 'sct:lastWalletId'
 const QUICK_AMOUNTS = [10_000, 20_000, 50_000, 100_000, 200_000, 500_000]
@@ -154,23 +155,7 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
             <span className="field-label" id="tx-cat-label">
               Danh mục
             </span>
-            <div className="cat-grid" role="radiogroup" aria-labelledby="tx-cat-label">
-              {categoryOptions.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={c.id === categoryId}
-                  className="cat-btn"
-                  onClick={() => setCategoryId(c.id)}
-                >
-                  <span className="emoji" aria-hidden="true">
-                    {c.icon}
-                  </span>
-                  <span className="cat-name">{c.name}</span>
-                </button>
-              ))}
-            </div>
+            <CategoryPicker labelledBy="tx-cat-label" options={categoryOptions} value={categoryId} onChange={setCategoryId} />
           </div>
         )}
 
@@ -217,7 +202,7 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
           )}
         </div>
         {kind === 'transfer' && activeWalletCount < 2 && (
-          <p className="hint">Cần ít nhất 2 ví để chuyển tiền. Thêm ví ở tab “Ví”.</p>
+          <p className="hint">Cần ít nhất 2 ví để chuyển tiền. Thêm ví: Tổng quan → chạm dòng “Số dư ví” → Thêm ví.</p>
         )}
 
         <div className="field">
@@ -237,13 +222,12 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
           />
         </div>
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {isEdit && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               Xóa

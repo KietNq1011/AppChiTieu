@@ -4,6 +4,7 @@ import { CategoryBars } from '../components/Charts'
 import { AmountInput, EmptyState, Segmented, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
+import { CategoryPicker, CategoryTile } from '../components/Tile'
 import type { SettlementDirection, TripExpense, TripMember } from '../db'
 import { useLookup, useTrip, type Lookup, type TripBundle } from '../hooks'
 import { dateRangeLabel, dayLabel, formatCompact, formatVND, shortDate, todayISO } from '../lib/format'
@@ -81,12 +82,12 @@ export function TripDetail({ tripId }: { tripId: number }) {
         }
       />
       <main>
-        <section className="card hero" aria-label="Tổng chi chuyến đi">
+        <section className="hero" aria-label="Tổng chi chuyến đi">
           <span className="hero-label">
             Tổng chi · {members.length} người{from ? ` · ${dateRangeLabel(from, to)}` : ''}
           </span>
           <span className="hero-value">{formatVND(total)}</span>
-          <span className="muted">TB {formatVND(members.length ? total / members.length : 0)}/người</span>
+          <span className="hero-sub">TB {formatVND(members.length ? total / members.length : 0)}/người</span>
         </section>
 
         <Segmented label="Mục" value={tab} options={TABS} onChange={setTab} />
@@ -155,9 +156,7 @@ function ExpenseList({
           return (
             <li key={e.id}>
               <button type="button" className="tx-row" onClick={() => onOpen(e)}>
-                <span className="tx-icon" aria-hidden="true">
-                  {cat?.icon ?? '❔'}
-                </span>
+                <CategoryTile category={cat} />
                 <span className="tx-main">
                   <span className="tx-title">{e.desc}</span>
                   <span className="tx-sub">
@@ -268,23 +267,7 @@ function TripExpenseForm({ bundle, expense, onClose }: { bundle: TripBundle; exp
           <span className="field-label" id="te-cat">
             Danh mục
           </span>
-          <div className="cat-grid" role="radiogroup" aria-labelledby="te-cat">
-            {catOptions.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="radio"
-                aria-checked={c.id === categoryId}
-                className="cat-btn"
-                onClick={() => setCategoryId(c.id)}
-              >
-                <span className="emoji" aria-hidden="true">
-                  {c.icon}
-                </span>
-                <span className="cat-name">{c.name}</span>
-              </button>
-            ))}
-          </div>
+          <CategoryPicker labelledBy="te-cat" options={catOptions} value={categoryId} onChange={setCategoryId} />
         </div>
 
         <div className="field">
@@ -357,12 +340,12 @@ function TripExpenseForm({ bundle, expense, onClose }: { bundle: TripBundle; exp
           <DateField id="te-date" label="Ngày" value={date} onChange={setDate} />
         </div>
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {expense && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               Xóa
@@ -622,12 +605,12 @@ function SettlementForm({
           <label htmlFor="st-date">Ngày</label>
           <DateField id="st-date" label="Ngày" value={date} onChange={setDate} />
         </div>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           <button type="submit" className="btn btn-primary">
             Lưu
           </button>

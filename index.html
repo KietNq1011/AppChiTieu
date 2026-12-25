@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Sổ Chi Tiêu – quản lý thu chi cá nhân, chạy offline, dữ liệu lưu trên máy." />
-    <meta name="theme-color" content="#f9f9f9" />
+    <meta name="theme-color" content="#f3f5f9" />
     <script>
       // Áp giao diện đã chọn trước khi vẽ trang (tránh nháy màu). Khớp với src/lib/theme.ts
       ;(function () {
@@ -12,7 +12,7 @@
           var p = localStorage.getItem('sct:theme') || 'light'
           var dark = p === 'dark' || (p === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
           document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0b0b0b' : '#f9f9f9')
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0b0b0b' : '#f3f5f9')
         } catch (e) {}
       })()
     </script>

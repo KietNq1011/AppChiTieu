@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, monthRange, type Bill, type Transaction } from '../db'
+import { db, monthRange, type Bill, type Category, type Transaction } from '../db'
 import { useLookup } from '../hooks'
 import {
   billHistory,
@@ -21,6 +21,7 @@ import { DateField } from './DateField'
 import { AmountInput } from './Controls'
 import { StatusIcon } from './Icon'
 import { Sheet } from './Sheet'
+import { CategoryPicker, CategoryTile } from './Tile'
 
 const LAST_WALLET_KEY = 'sct:lastWalletId'
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -105,13 +106,13 @@ export function carryNote(s: BillStatus): string {
 
 export function BillRow({
   s,
-  icon,
+  category,
   onOpen,
   onPay,
   showMonth,
 }: {
   s: BillStatus
-  icon: string
+  category: Category | undefined
   onOpen: () => void
   onPay: () => void
   showMonth?: boolean
@@ -119,9 +120,7 @@ export function BillRow({
   return (
     <li className="bill-row">
       <button type="button" className="bill-main" onClick={onOpen}>
-        <span className="tx-icon" aria-hidden="true">
-          {icon}
-        </span>
+        <CategoryTile category={category} fallback="🧾" />
         <span className="tx-main">
           <span className="tx-title">{s.bill.name}</span>
           <span className="bill-sub">
@@ -218,9 +217,7 @@ function BillDetail({
   return (
     <Sheet title={bill.name} onClose={onClose}>
       <div className="bill-detail-head">
-        <span className="tx-icon" aria-hidden="true">
-          {cat?.icon ?? '🧾'}
-        </span>
+        <CategoryTile category={cat} fallback="🧾" />
         <div className="tx-main">
           <strong className="notice-amount tabnum">{formatVND(billAmount(status))}</strong>
           <span className="muted">{monthLabel(month)}</span>
@@ -542,12 +539,12 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
           <input id="pay-note" className="input" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
         </div>
         <p className="hint">Sẽ ghi 1 khoản chi vào danh mục “{categoryById.get(bill.categoryId)?.name ?? '?'}”.</p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? 'Đang lưu…' : 'Xác nhận đã trả'}
           </button>
@@ -705,23 +702,7 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
           <span className="field-label" id="bill-cat-label">
             Danh mục
           </span>
-          <div className="cat-grid" role="radiogroup" aria-labelledby="bill-cat-label">
-            {catOptions.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="radio"
-                aria-checked={c.id === categoryId}
-                className="cat-btn"
-                onClick={() => setCategoryId(c.id)}
-              >
-                <span className="emoji" aria-hidden="true">
-                  {c.icon}
-                </span>
-                <span className="cat-name">{c.name}</span>
-              </button>
-            ))}
-          </div>
+          <CategoryPicker labelledBy="bill-cat-label" options={catOptions} value={categoryId} onChange={setCategoryId} />
         </div>
 
         <div className="field">
@@ -773,12 +754,12 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
           </label>
         )}
 
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {bill && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               Xóa

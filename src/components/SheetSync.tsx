@@ -120,11 +120,14 @@ export function SheetSyncCard() {
             Đăng nhập Gmail để tự đồng bộ: dữ liệu được lưu vào 1 file Google Sheet trên Drive của anh. Mở app trên máy khác, đăng nhập cùng
             Gmail là có dữ liệu.
           </p>
-          <ul className="steps hint">
-            <li>Tự đồng bộ khi mở app, khi có mạng lại và vài giây sau mỗi lần sửa.</li>
-            <li>App chỉ được quyền với file do chính app tạo, không xem được file khác trên Drive.</li>
-            <li>Sheet để xem/lọc/in. Sửa trên Sheet sẽ bị app ghi đè — hãy sửa trong app.</li>
-          </ul>
+          <details className="fold">
+            <summary>Đồng bộ hoạt động thế nào?</summary>
+            <ul className="steps hint">
+              <li>Tự đồng bộ khi mở app, khi có mạng lại và vài giây sau mỗi lần sửa.</li>
+              <li>App chỉ được quyền với file do chính app tạo, không xem được file khác trên Drive.</li>
+              <li>Sheet để xem/lọc/in. Sửa trên Sheet sẽ bị app ghi đè — hãy sửa trong app.</li>
+            </ul>
+          </details>
           <button type="button" className="btn btn-primary btn-block" onClick={() => run(connect, 'Đã bật đồng bộ Google Sheet')} disabled={!gis.oauth2 || busy}>
             {busy ? 'Đang kết nối…' : gis.oauth2 ? 'Đăng nhập Google & bật đồng bộ' : gis.error ? 'Không tải được Google' : 'Đang tải…'}
           </button>

@@ -3,10 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { AmountInput, EmojiPicker, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
+import { Tile } from '../components/Tile'
 import { db, WALLET_ICONS, WALLET_TYPES, type Wallet, type WalletType } from '../db'
 import { useAllTransactions, useWallets } from '../hooks'
 import { walletBalances } from '../lib/finance'
 import { formatVND } from '../lib/format'
+import { WALLET_TINT } from '../lib/tint'
 import { useUI } from '../ui'
 
 export function Wallets() {
@@ -26,9 +28,7 @@ export function Wallets() {
     return (
       <li key={w.id}>
         <button type="button" className="tx-row" onClick={() => setEditing(w)}>
-          <span className="tx-icon" aria-hidden="true">
-            {w.icon}
-          </span>
+          <Tile icon={w.icon} tint={WALLET_TINT[w.type]} />
           <span className="tx-main">
             <span className="tx-title">{w.name}</span>
             <span className="tx-sub">{WALLET_TYPES[w.type]}</span>
@@ -44,9 +44,16 @@ export function Wallets() {
 
   return (
     <>
-      <TopBar title="Ví & tài khoản" />
+      <TopBar
+        title="Ví & tài khoản"
+        left={
+          <a className="icon-btn" href="#/" aria-label="Quay lại">
+            <Icon name="chevronLeft" />
+          </a>
+        }
+      />
       <main>
-        <section className="card hero" aria-label="Tổng số dư">
+        <section className="hero" aria-label="Tổng số dư">
           <span className="hero-label">Tổng số dư ({active.length} ví)</span>
           <span className="hero-value">{formatVND(total)}</span>
         </section>
@@ -168,12 +175,12 @@ function WalletForm({ wallet, activeCount, onClose }: { wallet: Wallet | null; a
           </label>
         )}
         {wallet && txCount > 0 && <p className="hint">Ví có {txCount} giao dịch / khoản cố định nên không xóa được — có thể ẩn ví.</p>}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {wallet && (
             <button type="button" className="btn btn-danger" onClick={onDelete} disabled={txCount > 0 || isLastActive}>
               Xóa

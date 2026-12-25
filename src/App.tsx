@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, type IconName } from './components/Icon'
 import { SheetSyncNotifier } from './components/SheetSync'
 import { TransactionForm } from './components/TransactionForm'
@@ -19,12 +19,11 @@ const TABS: { path: string; label: string; icon: IconName }[] = [
   { path: '/giao-dich', label: 'Giao dịch', icon: 'list' },
   { path: '/thong-ke', label: 'Thống kê', icon: 'chart' },
   { path: '/ngan-sach', label: 'Ngân sách', icon: 'budget' },
-  { path: '/vi', label: 'Ví', icon: 'wallet' },
 ]
-const ROUTES = new Set([...TABS.map((t) => t.path), '/cai-dat', '/di-chung', '/co-dinh'])
+const ROUTES = new Set([...TABS.map((t) => t.path), '/vi', '/cai-dat', '/di-chung', '/co-dinh'])
 const TRIP_ROUTE = /^\/chuyen-di\/(\d+)$/
-/** Màn có FAB "Thêm giao dịch" chung (màn Đi chung, Cố định có FAB riêng) */
-const GLOBAL_FAB = new Set(TABS.map((t) => t.path))
+/** Màn có nút + "Thêm giao dịch" chung (màn Đi chung, Cố định có nút + riêng). Nút + luôn nằm giữa thanh điều hướng. */
+const GLOBAL_FAB = new Set([...TABS.map((t) => t.path), '/vi', '/cai-dat'])
 
 /** Router tối giản bằng hash (#/...) — chạy được trên mọi static host, không cần cấu hình server. */
 function useHashRoute(): string {
@@ -83,8 +82,8 @@ export default function App() {
   }, [route])
 
   const tripMatch = TRIP_ROUTE.exec(route)
-  // Đi chung nằm trong mục Thống kê, Cố định nằm trong mục Ngân sách trên thanh điều hướng
-  const navRoute = tripMatch || route === '/di-chung' ? '/thong-ke' : route === '/co-dinh' ? '/ngan-sach' : route
+  // Đi chung nằm trong mục Thống kê, Cố định trong mục Ngân sách, Ví mở từ Tổng quan
+  const navRoute = tripMatch || route === '/di-chung' ? '/thong-ke' : route === '/co-dinh' ? '/ngan-sach' : route === '/vi' ? '/' : route
 
   let screen
   switch (tripMatch ? '/chuyen-di' : route) {
@@ -128,11 +127,14 @@ export default function App() {
 
       <nav className="bottom-nav" aria-label="Điều hướng chính">
         <div className="bottom-nav-inner">
-          {TABS.map((t) => (
-            <a key={t.path} href={`#${t.path}`} className="nav-item" aria-current={navRoute === t.path ? 'page' : undefined}>
-              <Icon name={t.icon} size={22} />
-              <span>{t.label}</span>
-            </a>
+          {TABS.map((t, i) => (
+            <Fragment key={t.path}>
+              {i === TABS.length / 2 && <span className="nav-gap" aria-hidden="true" />}
+              <a href={`#${t.path}`} className="nav-item" aria-current={navRoute === t.path ? 'page' : undefined}>
+                <Icon name={t.icon} size={22} />
+                <span>{t.label}</span>
+              </a>
+            </Fragment>
           ))}
         </div>
       </nav>

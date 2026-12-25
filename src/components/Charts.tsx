@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Category } from '../db'
 import { niceScale, type CategoryTotal, type MonthPoint } from '../lib/finance'
 import { formatCompact, formatVND, monthLabel, shortMonthLabel } from '../lib/format'
+import { CategoryTile } from './Tile'
 
 /* Màu series lấy từ CSS vars (--series-income / --series-expense), có bản sáng & tối riêng. */
 
@@ -166,17 +167,18 @@ export function CategoryBars({
         const c = categoryById.get(r.categoryId)
         const pct = sum ? (r.total / sum) * 100 : 0
         return (
-          <li key={r.categoryId}>
-            <div className="rank-head">
-              <span className="rank-name">
-                <span aria-hidden="true">{c?.icon ?? '❔'}</span> {c?.name ?? 'Không rõ'}
-              </span>
-              <span className="rank-value tabnum">
-                {formatVND(r.total)} <span className="muted">· {pct < 1 ? '<1' : Math.round(pct)}%</span>
-              </span>
-            </div>
-            <div className="track" aria-hidden="true">
-              <div className="fill" style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: color }} />
+          <li key={r.categoryId} className="tile-row">
+            <CategoryTile category={c} small />
+            <div className="tile-body">
+              <div className="rank-head">
+                <span className="rank-name">{c?.name ?? 'Không rõ'}</span>
+                <span className="rank-value tabnum">
+                  {formatVND(r.total)} <span className="muted">· {pct < 1 ? '<1' : Math.round(pct)}%</span>
+                </span>
+              </div>
+              <div className="track" aria-hidden="true">
+                <div className="fill" style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: color }} />
+              </div>
             </div>
           </li>
         )

@@ -252,7 +252,7 @@ try {
 
   // 11. Không xóa được danh mục đang dùng cho khoản cố định
   await step(`location.hash = '#/cai-dat'`, 600)
-  await step(`[...document.querySelectorAll('main .list-row')].find(r => r.textContent.includes('Hóa đơn')).click()`, 600)
+  await step(`[...document.querySelectorAll('main .cat-btn')].find(r => r.textContent.includes('Hóa đơn')).click()`, 600)
   check('Danh mục Hóa đơn (dùng cho Tiền điện) không xóa được', (await ev(`$sheet().innerText`)).includes('khoản cố định') && (await ev(`[...$sheet().querySelectorAll('button')].find(b => b.textContent === 'Xóa')?.disabled`)) === true)
   await step(`document.querySelector('.sheet-header .icon-btn').click()`, 300)
 

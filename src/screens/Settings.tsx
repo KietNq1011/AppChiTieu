@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
 import { SheetSyncCard } from '../components/SheetSync'
 import { SyncCard } from '../components/SyncCard'
+import { CategoryTile } from '../components/Tile'
 import { db, EXPENSE_ICONS, INCOME_ICONS, type Category, type CategoryKind } from '../db'
 import { useLookup } from '../hooks'
 import { downloadFile, exportBackup, parseBackup, restoreBackup, transactionsToCSV } from '../lib/backup'
@@ -116,22 +117,22 @@ export function Settings() {
             Danh mục
           </h2>
           <Segmented label="Loại danh mục" value={kind} options={KIND_OPTIONS} onChange={setKind} />
-          <ul className="plain-list" style={{ marginTop: 8 }}>
+          <div className="cat-grid" style={{ marginTop: 10 }}>
             {list.map((c) => (
-              <li key={c.id}>
-                <button type="button" className="list-row" onClick={() => setEditing(c)}>
-                  <span className={c.archived ? 'muted' : undefined}>
-                    <span aria-hidden="true">{c.icon}</span> {c.name}
-                  </span>
-                  {c.archived && <span className="muted">đã ẩn</span>}
-                  <Icon name="chevronRight" size={18} />
-                </button>
-              </li>
+              <button key={c.id} type="button" className={c.archived ? 'cat-btn cat-hidden' : 'cat-btn'} onClick={() => setEditing(c)}>
+                <CategoryTile category={c} />
+                <span className="cat-name">{c.name}</span>
+                {c.archived && <span className="cat-note">đã ẩn</span>}
+              </button>
             ))}
-          </ul>
-          <button type="button" className="btn btn-secondary btn-block" onClick={() => setEditing('new')}>
-            <Icon name="plus" size={18} /> Thêm danh mục
-          </button>
+            <button type="button" className="cat-btn" aria-label="Thêm danh mục" onClick={() => setEditing('new')}>
+              <span className="tx-icon tile-add">
+                <Icon name="plus" size={20} />
+              </span>
+              <span className="cat-name">Thêm</span>
+            </button>
+          </div>
+          <p className="hint">Chạm vào danh mục để sửa tên, biểu tượng hoặc ẩn.</p>
         </section>
 
         <SheetSyncCard />
@@ -147,16 +148,27 @@ export function Settings() {
               ? 'Dữ liệu nằm trên máy này và được đồng bộ lên Google Sheet. Vẫn nên xuất sao lưu định kỳ.'
               : 'Dữ liệu chỉ nằm trên thiết bị này. Hãy xuất sao lưu định kỳ — xóa dữ liệu trình duyệt hoặc gỡ app sẽ mất hết.'}
           </p>
-          <div className="stack">
-            <button type="button" className="btn btn-secondary btn-block" onClick={onExportJSON}>
-              <Icon name="download" size={18} /> Xuất sao lưu (.json)
+          <div className="menu">
+            <button type="button" className="list-row menu-row" onClick={onExportJSON}>
+              <Icon name="download" size={20} />
+              <span>Xuất sao lưu (.json)</span>
+              <Icon name="chevronRight" size={18} />
             </button>
-            <button type="button" className="btn btn-secondary btn-block" onClick={() => fileRef.current?.click()}>
-              <Icon name="upload" size={18} /> Khôi phục từ sao lưu
+            <button type="button" className="list-row menu-row" onClick={() => fileRef.current?.click()}>
+              <Icon name="upload" size={20} />
+              <span>Khôi phục từ sao lưu</span>
+              <Icon name="chevronRight" size={18} />
             </button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={onImport} />
-            <button type="button" className="btn btn-secondary btn-block" onClick={onExportCSV}>
-              <Icon name="download" size={18} /> Xuất giao dịch (.csv cho Excel)
+            <button type="button" className="list-row menu-row" onClick={onExportCSV}>
+              <Icon name="list" size={20} />
+              <span>Xuất giao dịch (.csv cho Excel)</span>
+              <Icon name="chevronRight" size={18} />
+            </button>
+            <button type="button" className="list-row menu-row menu-danger" onClick={onWipe}>
+              <Icon name="trash" size={20} />
+              <span>Xóa toàn bộ dữ liệu</span>
+              <Icon name="chevronRight" size={18} />
             </button>
           </div>
         </section>
@@ -188,14 +200,6 @@ export function Settings() {
           </div>
         </section>
 
-        <section className="card" aria-labelledby="danger-title">
-          <h2 id="danger-title" className="card-title">
-            Vùng nguy hiểm
-          </h2>
-          <button type="button" className="btn btn-danger btn-block" onClick={onWipe}>
-            Xóa toàn bộ dữ liệu
-          </button>
-        </section>
         <p className="hint center">Sổ Chi Tiêu v{__APP_VERSION__}</p>
       </main>
 
@@ -272,12 +276,12 @@ function CategoryForm({ category, kind, onClose }: { category: Category | null; 
           </label>
         )}
         {category && txCount > 0 && <p className="hint">Có {txCount} giao dịch / khoản cố định dùng danh mục này nên không xóa được — có thể ẩn.</p>}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
         <div className="form-actions">
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {category && (
             <button type="button" className="btn btn-danger" onClick={onDelete} disabled={txCount > 0}>
               Xóa

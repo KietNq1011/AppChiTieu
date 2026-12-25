@@ -154,7 +154,7 @@ src/
 ```bash
 npm test                          # unit test
 npm run test:e2e                  # chạy app trên Chrome thật (ẩn), khoảng 2 phút
-npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, file-sync, google-sheet
+npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, file-sync, google-sheet
 ```
 
 Bài `google-sheet` dùng Google giả chạy trên máy, không gọi Google thật. Chrome ở chỗ khác thì đặt biến `CHROME_PATH`.

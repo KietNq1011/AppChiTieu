@@ -6,7 +6,7 @@ export type Theme = 'light' | 'dark'
 // Giữ khớp với script inline trong index.html (chạy trước khi vẽ để không bị nháy màu)
 export const THEME_KEY = 'sct:theme'
 export const DEFAULT_THEME: ThemePref = 'light'
-const THEME_COLOR: Record<Theme, string> = { light: '#f9f9f9', dark: '#0b0b0b' }
+const THEME_COLOR: Record<Theme, string> = { light: '#f3f5f9', dark: '#0b0b0b' }
 
 const isPref = (v: unknown): v is ThemePref => v === 'light' || v === 'dark' || v === 'system'
 

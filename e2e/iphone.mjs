@@ -74,10 +74,10 @@ try {
   await step(`$date().click()`)
   check('Lịch có đủ cột T2 … CN', (await ev(`[...document.querySelectorAll('.cal-head')].map(e => e.textContent).join(' ')`)) === 'T2 T3 T4 T5 T6 T7 CN')
   check('Ngày 24/12 đang chọn và nằm ở cột T5', await ev(`(() => { const d = $day('Hôm nay, 24/12/2026'), h = [...document.querySelectorAll('.cal-head')].find(e => e.textContent === 'T5'); return d.getAttribute('aria-pressed') === 'true' && Math.abs(d.getBoundingClientRect().left - h.getBoundingClientRect().left) < 1 })()`))
-  const box = () => ev(`(() => { const r = document.querySelector('.cal').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight } })()`)
+  const box = () => ev(`(() => { const r = document.querySelector('.cal').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: document.querySelector('.sheet .form-actions').getBoundingClientRect().top } })()`)
   const fits = (b) => b.top >= 0 && b.bottom <= b.h
   const dec = await box()
-  check('Lịch hiện trọn trong màn hình', fits(dec), JSON.stringify(dec))
+  check('Lịch hiện trọn trong màn hình, không bị nút Lưu che', fits(dec), JSON.stringify(dec))
   await shot('i01-calendar')
   for (const w of [390, 375, 320]) {
     await size(w); await sleep(200)

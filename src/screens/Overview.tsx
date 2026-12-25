@@ -1,16 +1,20 @@
 import { useMemo, useState } from 'react'
+import type { Bill, Transaction } from '../db'
 import { BillRow, BillSheets, type BillSheetState } from '../components/Bills'
 import { MonthPicker, TopBar, EmptyState } from '../components/Controls'
 import { Icon, StatusIcon } from '../components/Icon'
 import { SheetSyncBanner } from '../components/SheetSync'
+import { TodayHero } from '../components/TodayHero'
 import { TxRow } from '../components/TxList'
-import { useAllTransactions, useAllTrips, useBillsOrEmpty, useBudgets, useLookup, useSpendableCarryFrom, useToday } from '../hooks'
+import { useAllTransactions, useAllTrips, useBills, useBudgets, useLookup, useSpendableCarryFrom, useToday } from '../hooks'
 import { needsAttention, spendable, spendableCarryIn, spendableChained, spendableStatuses } from '../lib/bills'
 import { budgetMonth, inMonth, sortNewestFirst, totals, walletBalances } from '../lib/finance'
 import { formatSignedVND, formatVND, monthOf } from '../lib/format'
 import { useInstallPrompt } from '../lib/install'
 import { useTheme } from '../lib/theme'
 import { TripCard } from './Group'
+
+const NO_BILLS: Bill[] = []
 
 export function Overview({ month, setMonth }: { month: string; setMonth: (m: string) => void }) {
   const lookup = useLookup()
@@ -21,7 +25,8 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
   const [, theme, setTheme] = useTheme()
   const isDark = theme === 'dark'
   const today = useToday()
-  const bills = useBillsOrEmpty()
+  const loadedBills = useBills()
+  const bills = loadedBills ?? NO_BILLS
   const [billSheet, setBillSheet] = useState<BillSheetState | null>(null)
   const billTxs = useMemo(() => all.filter((t) => t.billId != null), [all])
   const attention = useMemo(() => needsAttention(bills, billTxs, today), [bills, billTxs, today])
@@ -40,12 +45,18 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
   // "Còn tiêu được" chỉ có ý nghĩa khi đã khai báo chi phí cố định (hoặc có số dư kết chuyển)
   const carryFrom = useSpendableCarryFrom()
   const chained = spendableChained(carryFrom, month)
-  const left = useMemo(() => {
-    const statuses = spendableStatuses(bills, month, billTxs, today, carryFrom)
-    if (!statuses.length && !chained) return null
-    const carryIn = spendableCarryIn(carryFrom, month, all, bills, billTxs, today)
-    return spendable(monthTx, statuses, month, today, carryIn)
-  }, [bills, month, billTxs, monthTx, today, carryFrom, chained, all])
+  const [left, now, nowTx] = useMemo(() => {
+    const of = (m: string, txs: Transaction[]) => {
+      const statuses = spendableStatuses(bills, m, billTxs, today, carryFrom)
+      if (!statuses.length && !spendableChained(carryFrom, m)) return null
+      return spendable(txs, statuses, m, today, spendableCarryIn(carryFrom, m, all, bills, billTxs, today))
+    }
+    const viewed = of(month, monthTx)
+    if (month === thisMonth) return [viewed, viewed, monthTx] as const
+    // Thẻ "Hôm nay" luôn tính theo tháng hiện tại, dù đang xem tháng khác
+    const txs = inMonth(all, thisMonth)
+    return [viewed, of(thisMonth, txs), txs] as const
+  }, [bills, month, thisMonth, billTxs, monthTx, today, carryFrom, all])
 
   // Hạn mức khả dụng = hạn mức + số dư đầu kỳ (nếu bật kết chuyển)
   const alerts = useMemo(() => {
@@ -88,10 +99,13 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
           </div>
         )}
 
-        <section className="card hero" aria-label="Tổng số dư">
-          <span className="hero-label">Tổng số dư các ví</span>
-          <span className="hero-value">{formatVND(totalBalance)}</span>
-        </section>
+        <TodayHero
+          now={loadedBills && lookup.wallets.length ? now : undefined}
+          monthTxs={nowTx}
+          today={today}
+          balance={totalBalance}
+          walletCount={lookup.wallets.filter((w) => !w.archived).length}
+        />
 
         {attention.length > 0 && (
           <section className="card" aria-labelledby="due-title">
@@ -108,7 +122,7 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
                 <BillRow
                   key={`${s.bill.id}-${s.month}`}
                   s={s}
-                  icon={lookup.categoryById.get(s.bill.categoryId)?.icon ?? '🧾'}
+                  category={lookup.categoryById.get(s.bill.categoryId)}
                   showMonth={s.month !== thisMonth}
                   onOpen={() => setBillSheet({ mode: 'detail', billId: s.bill.id, month: s.month })}
                   onPay={() => setBillSheet({ mode: 'pay', billId: s.bill.id, month: s.month })}
@@ -123,14 +137,18 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
         <section className="card" aria-label="Thu chi trong tháng">
           <div className="kpi-row">
             <div className="kpi">
-              <span className="kpi-label">Thu</span>
+              <span className="kpi-label">
+                <span className="swatch" style={{ background: 'var(--series-income)' }} aria-hidden="true" /> Thu
+              </span>
               <span className={`kpi-value ${income > 0 ? 'amt-income' : ''}`}>
                 {income > 0 ? '+' : ''}
                 {formatVND(income)}
               </span>
             </div>
             <div className="kpi">
-              <span className="kpi-label">Chi</span>
+              <span className="kpi-label">
+                <span className="swatch" style={{ background: 'var(--series-expense)' }} aria-hidden="true" /> Chi
+              </span>
               <span className="kpi-value">
                 {expense > 0 ? '−' : ''}
                 {formatVND(expense)}
@@ -166,15 +184,7 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
                     <StatusIcon level="over" /> Chi (kể cả cố định chưa trả) vượt thu nhập tháng{chained ? ' + số dư đầu kỳ' : ''}
                   </span>
                 ) : (
-                  <>
-                    Thu − chi cố định{left.fixedDue > 0 ? ` (gồm ${formatVND(left.fixedDue)} chưa trả)` : ''} − chi linh hoạt
-                    {left.perDay != null && left.daysRemaining != null && (
-                      <>
-                        {' '}
-                        · ≈ <strong className="tabnum">{formatVND(left.perDay)}</strong>/ngày cho {left.daysRemaining} ngày còn lại
-                      </>
-                    )}
-                  </>
+                  `Thu − chi cố định${left.fixedDue > 0 ? ` (gồm ${formatVND(left.fixedDue)} chưa trả)` : ''} − chi linh hoạt`
                 )}
               </p>
             </div>
