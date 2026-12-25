@@ -99,9 +99,10 @@ Cài đặt → **Lưu trên Google Drive (Google Sheet)**. Cài đặt 1 lần 
 
 - Đăng nhập Gmail → app tạo 1 file Google Sheet "Sổ Chi Tiêu – dữ liệu" trong Drive. Máy khác đăng nhập cùng Gmail sẽ tìm thấy file đó (qua `appProperties` của Drive) và lấy dữ liệu về.
 - Tự đồng bộ: khi mở app, khi có mạng lại, khi quay lại app sau hơn 1 phút, 4 giây sau mỗi lần sửa, khi chuyển sang app khác mà còn thay đổi chưa gửi. Có nút **Đồng bộ ngay**.
-- Mỗi lượt: đọc Sheet → gộp vào máy (cùng quy tắc với đồng bộ bằng file, xem dưới) → nếu kết quả khác Sheet thì ghi lại toàn bộ Sheet. Tab `_meta` có số `revision`; nếu máy khác vừa ghi trong lúc đang gộp thì đọc lại và gộp lại (tối đa 3 lần).
+- Mỗi lượt: đọc Sheet → gộp vào máy (cùng quy tắc với đồng bộ bằng file, xem dưới) → nếu kết quả khác Sheet thì ghi lại toàn bộ Sheet trong **đúng 1 request** (Google áp dụng trọn vẹn hoặc không áp dụng gì, nên mất mạng giữa chừng không làm Sheet bị trống). Tab `_meta` có số `revision`; nếu máy khác vừa ghi trong lúc đang gộp thì đọc lại và gộp lại (tối đa 3 lần).
 - Quyền: chỉ `drive.file` (app chỉ thấy file do app tạo). Đăng nhập bằng Google Identity Services trong trình duyệt, không có server, không có client secret. Token lưu trong `localStorage`, hết hạn thì app hiện nút **Đăng nhập** (không tự gia hạn được khi không có thao tác bấm).
 - Sheet chỉ để xem: mỗi bảng 1 tab với cột dễ đọc (chi âm, thu dương, tên ví/danh mục) + cột `_json` (ẩn) là dữ liệu gốc. App chỉ đọc `_json`; sửa tay trên Sheet bị bỏ qua và bị ghi đè ở lần ghi sau. `_json` bị sửa hỏng → app báo lỗi, không ghi đè Sheet, không đụng dữ liệu máy.
+- Hai máy chạy hai phiên bản app: tab `_meta` ghi số phiên bản dữ liệu (`SHEET_FORMAT`). Gặp Sheet do bản mới hơn ghi thì app cũ ngừng đồng bộ và nhắc cập nhật, không ghi đè. **Khi thêm/bớt/đổi nghĩa trường dữ liệu phải tăng `SHEET_FORMAT`** (có test nhắc).
 - Client ID: biến `VITE_GOOGLE_CLIENT_ID` lúc build (`.env.local`, xem `.env.example`) hoặc dán trong app.
 - **Xóa toàn bộ dữ liệu** khi đang đồng bộ → máy đó tắt đồng bộ (Sheet giữ nguyên). **Khôi phục từ sao lưu** khi đang đồng bộ → sau đó dữ liệu Sheet được gộp lại vào máy.
 
@@ -147,6 +148,16 @@ src/
   components/           Sheet, Controls, TxList, TransactionForm, Charts, Icon, Bills (dòng, chi tiết, đã trả, form), SyncCard (gửi / nhận & gộp file), SheetSync (thẻ Google Sheet, thanh nhắc đăng nhập)
   screens/              Overview, Transactions, Stats, Budgets, Wallets, Settings, Group (danh sách chuyến), Trip (chi tiết chuyến)
 ```
+
+## Kiểm tra
+
+```bash
+npm test                          # unit test
+npm run test:e2e                  # chạy app trên Chrome thật (ẩn), khoảng 2 phút
+npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, file-sync, google-sheet
+```
+
+Bài `google-sheet` dùng Google giả chạy trên máy, không gọi Google thật. Chrome ở chỗ khác thì đặt biến `CHROME_PATH`.
 
 ## Stack
 
