@@ -17,6 +17,7 @@ import {
 import { changeAmount, nextAmount } from '../lib/amounts'
 import { budgetAlert } from '../lib/budgetAlert'
 import { currentMonth, formatCompact, formatVND, monthLabel, monthOf, shiftMonth, shortDate, shortMonthLabel, todayISO } from '../lib/format'
+import { deleteTransactions, toastDeleted } from '../lib/undo'
 import { useUI } from '../ui'
 import { ALL_MONTHS, AmountFrom } from './AmountFrom'
 import { DateField } from './DateField'
@@ -213,8 +214,8 @@ function BillDetail({
   async function unpay() {
     const n = status.payments.length
     if (!window.confirm(`Hủy “đã trả” ${bill.name} ${lower(month)}? Sẽ xóa ${n} giao dịch (${formatVND(status.paid)}).`)) return
-    await db.transactions.bulkDelete(status.payments.map((t) => t.id))
-    ui.toast(`${bill.name}: đã chuyển về “chưa trả”`)
+    const deleted = await deleteTransactions(status.payments.map((t) => t.id))
+    toastDeleted(ui, `${bill.name}: đã chuyển về “chưa trả”`, deleted)
   }
 
   return (

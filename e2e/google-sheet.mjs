@@ -395,6 +395,23 @@ try {
   await A.step(`$btn('Đồng bộ ngay', $card())`, 1500)
   check('A: Grab B bị xóa theo', JSON.stringify(await txNotes(A)) === JSON.stringify(['Bún A:25000', 'Phở A:45000']), JSON.stringify(await txNotes(A)))
 
+  // ---- B xóa Bún A, lệnh xóa đã lên Sheet, rồi mới bấm Hoàn tác ----
+  await addTx(A, 12000, 'Ăn uống', 'Chè A')
+  await waitFor(() => sheetTx().includes('Chè A:12000'), 9000)
+  await deleteTx(B, 'Bún A')
+  const goneFromSheet = await waitFor(() => !sheetTx().includes('Bún A:25000'), 7000)
+  await sleep(300)
+  // Lượt đồng bộ này cũng nhận Chè A từ A: thông báo "Đã nhận…" không được chen mất nút Hoàn tác
+  check('B xóa Bún A, đã đồng bộ và nhận khoản mới của A: vẫn còn nút Hoàn tác', goneFromSheet && (await txNotes(B)).includes('Chè A:12000') && (await toast(B)).includes('Hoàn tác'), `${await toast(B)} ${JSON.stringify(await txNotes(B))}`)
+  await B.step(`document.querySelector('.toast-action').click()`, 500)
+  check('B hoàn tác → Bún A trở lại Sheet, hết dấu xóa', (await waitFor(() => sheetTx().includes('Bún A:25000'), 9000)) && !JSON.stringify(f1.tabs.get('_xoa').values).includes((await B.ev(`$db('transactions')`)).find((t) => t.note === 'Bún A').uid), JSON.stringify(sheetTx()))
+  await settings(A)
+  await A.step(`$btn('Đồng bộ ngay', $card())`, 1500)
+  check('A đồng bộ → vẫn còn Bún A', (await txNotes(A)).includes('Bún A:25000'), JSON.stringify(await txNotes(A)))
+  await deleteTx(A, 'Chè A')
+  await waitFor(() => !sheetTx().includes('Chè A:12000'), 9000)
+  await settings(A)
+
   // ---- Sửa tay trên Sheet: cột dễ đọc bị bỏ qua; cột _json hỏng → báo lỗi, không ghi đè ----
   f1.tabs.get('Giao dịch').values[1][6] = 'SỬA TAY'
   await A.step(`$btn('Đồng bộ ngay', $card())`, 1200)

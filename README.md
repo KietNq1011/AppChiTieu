@@ -118,6 +118,7 @@ Cài đặt → **Đồng bộ bằng file**. Không cần server hay tài kho�
 
 Quy tắc gộp:
 - Mỗi bản ghi có `uid` chung giữa các máy (id số chỉ có nghĩa trên từng máy) và `updatedAt`. Cùng 1 khoản sửa ở cả 2 máy thì giữ bản sửa sau cùng (theo giờ của máy).
+- Xóa giao dịch: thông báo có nút **Hoàn tác** trong 8 giây (chỉ cho lần xóa gần nhất). Hoàn tác được cả khi lệnh xóa đã đồng bộ sang Sheet.
 - Xóa để lại “dấu xóa” → khoản đã xóa ở máy này không quay lại từ máy kia. Ngoại lệ: thứ còn được dùng (VD ví còn giao dịch) thì giữ lại.
 - Danh mục / ví tạo riêng ở 2 máy nhưng trùng tên → gộp làm một. Danh mục và ví mặc định không bị nhân đôi.
 - Giao dịch tự động của “Đi chung” được dựng lại từ dữ liệu chuyến đi trên mỗi máy.
@@ -138,6 +139,7 @@ src/
     split.ts            Đi chung: chia đều, ai trả/chịu, cấn trừ, suy ra giao dịch sổ cá nhân (thuần, có test)
     tripStore.ts        Ghi dữ liệu chuyến đi + dựng lại giao dịch tự động (1 transaction)
     bills.ts            Chi phí cố định: hạn, trạng thái, đã trả/còn phải trả, cố định vs linh hoạt, còn tiêu được (thuần, có test)
+    undo.ts             Xóa giao dịch có hoàn tác (giữ uid, thắng dấu xóa khi đã đồng bộ)
     budgetAlert.ts      Thông báo chạm/vượt hạn mức sau khi ghi khoản chi
     theme.ts            Giao diện Sáng / Tối / Theo máy
     format.ts           Định dạng VND, ngày tháng (có test)
@@ -157,7 +159,7 @@ src/
 ```bash
 npm test                          # unit test
 npm run test:e2e                  # chạy app trên Chrome thật (ẩn), khoảng 2 phút
-npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, file-sync, google-sheet
+npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, file-sync, google-sheet
 ```
 
 Bài `google-sheet` dùng Google giả chạy trên máy, không gọi Google thật. Chrome ở chỗ khác thì đặt biến `CHROME_PATH`.

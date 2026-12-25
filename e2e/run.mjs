@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
-const ALL = ['trip', 'bills', 'carry', 'iphone', 'layout', 'file-sync', 'google-sheet']
+const ALL = ['trip', 'bills', 'carry', 'iphone', 'layout', 'undo', 'file-sync', 'google-sheet']
 const picked = process.argv.slice(2)
 const unknown = picked.filter((n) => !ALL.includes(n))
 if (unknown.length) {

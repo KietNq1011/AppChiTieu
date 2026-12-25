@@ -266,6 +266,6 @@ export function SheetSyncBanner() {
 /** Hiện thông báo khi có dữ liệu mới từ máy khác */
 export function SheetSyncNotifier() {
   const ui = useUI()
-  useEffect(() => onSheetReceived((n) => ui.toast(`Đã nhận ${n} thay đổi từ Google Sheet`)), [ui])
+  useEffect(() => onSheetReceived((n) => ui.toast(`Đã nhận ${n} thay đổi từ Google Sheet`, { background: true })), [ui])
   return null
 }

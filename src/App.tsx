@@ -12,7 +12,7 @@ import { Stats } from './screens/Stats'
 import { Transactions } from './screens/Transactions'
 import { TripDetail, TripTxNotice } from './screens/Trip'
 import { Wallets } from './screens/Wallets'
-import { UIContext, type TxDraft, type UIApi } from './ui'
+import { UIContext, type ToastOptions, type TxDraft, type UIApi } from './ui'
 
 const TABS: { path: string; label: string; icon: IconName }[] = [
   { path: '/', label: 'Tổng quan', icon: 'home' },
@@ -40,14 +40,41 @@ function useHashRoute(): string {
   return route
 }
 
-function Toast({ text, onDone }: { text: string; onDone: () => void }) {
+interface ToastData {
+  id: number
+  text: string
+  action?: ToastOptions['action']
+  /** Thông báo nền đang chờ */
+  next?: ToastData
+}
+let toastSeq = 0
+
+function Toast({ text, action, onDone }: { text: string; action?: ToastOptions['action']; onDone: () => void }) {
+  const hasAction = !!action
   useEffect(() => {
-    const t = setTimeout(onDone, 3500)
+    const t = setTimeout(onDone, hasAction ? 8000 : 3500)
     return () => clearTimeout(t)
-  }, [onDone])
+  }, [onDone, hasAction])
+  if (!action)
+    return (
+      <div className="toast" role="status" aria-live="polite" onClick={onDone}>
+        {text}
+      </div>
+    )
+  // Có nút: chạm trượt ra ngoài nút không làm mất thông báo
   return (
-    <div className="toast" role="status" aria-live="polite" onClick={onDone}>
-      {text}
+    <div className="toast toast-with-action" role="status" aria-live="polite">
+      <span>{text}</span>
+      <button
+        type="button"
+        className="toast-action"
+        onClick={() => {
+          onDone()
+          action.run()
+        }}
+      >
+        {action.label}
+      </button>
     </div>
   )
 }
@@ -65,17 +92,20 @@ export default function App() {
     setMonth((m) => (m === prev ? thisMonth : m))
   }, [thisMonth])
   const [txDraft, setTxDraft] = useState<TxDraft | null>(null)
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  const [toast, setToast] = useState<ToastData | null>(null)
 
   const ui = useMemo<UIApi>(
     () => ({
       openTx: (draft = {}) => setTxDraft(draft),
-      toast: (text) => setToast({ id: Date.now(), text }),
+      toast: (text, { action, background } = {}) => {
+        const t: ToastData = { id: ++toastSeq, text, action }
+        setToast((cur) => (background && cur?.action ? { ...cur, next: t } : t))
+      },
     }),
     [],
   )
   const closeTx = useCallback(() => setTxDraft(null), [])
-  const clearToast = useCallback(() => setToast(null), [])
+  const clearToast = useCallback(() => setToast((cur) => cur?.next ?? null), [])
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -145,7 +175,7 @@ export default function App() {
         ) : (
           <TransactionForm draft={txDraft} onClose={closeTx} />
         ))}
-      {toast && <Toast key={toast.id} text={toast.text} onDone={clearToast} />}
+      {toast && <Toast key={toast.id} text={toast.text} action={toast.action} onDone={clearToast} />}
       <SheetSyncNotifier />
     </UIContext.Provider>
   )

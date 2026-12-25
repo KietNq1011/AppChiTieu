@@ -1104,12 +1104,39 @@ input[type='month'].input {
   width: max-content;
   max-width: calc(100vw - 32px);
   padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16); /* tách khỏi nền ở giao diện tối */
   border-radius: 12px;
   background: #191919;
   color: #efefef;
   font-size: 14px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   animation: fade-in 0.2s ease-out;
+}
+/* Đang mở bảng từ dưới lên: đưa thông báo lên đầu màn hình để không che nút của bảng */
+body:has(.sheet-backdrop) .toast {
+  top: calc(env(safe-area-inset-top) + 10px);
+  bottom: auto;
+}
+.toast-with-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 16px;
+}
+.toast-action {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #8ab8ff;
+  font: inherit;
+  font-weight: 700;
+}
+.toast-action:focus-visible {
+  outline: 2px solid #8ab8ff;
+  outline-offset: -4px;
 }
 .empty {
   text-align: center;

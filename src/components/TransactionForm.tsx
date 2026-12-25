@@ -4,6 +4,7 @@ import { db, type TxKind } from '../db'
 import { useLookup } from '../hooks'
 import { budgetAlert } from '../lib/budgetAlert'
 import { formatCompact, monthLabel, todayISO } from '../lib/format'
+import { deleteTransactions, toastDeleted } from '../lib/undo'
 import { useUI, type TxDraft } from '../ui'
 import { DateField } from './DateField'
 import { AmountInput, Segmented } from './Controls'
@@ -112,9 +113,9 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
   async function onDelete() {
     const ask = bill ? `Xóa giao dịch này? “${bill.name}” ${monthLabel(draft.billMonth!).toLowerCase()} sẽ trở lại “chưa trả”.` : 'Xóa giao dịch này?'
     if (!isEdit || !window.confirm(ask)) return
-    await db.transactions.delete(draft.id!)
+    const deleted = await deleteTransactions([draft.id!])
     onClose()
-    ui.toast(bill ? `Đã xóa — ${bill.name} chuyển về “chưa trả”` : 'Đã xóa giao dịch')
+    toastDeleted(ui, bill ? `Đã xóa — ${bill.name} chuyển về “chưa trả”` : 'Đã xóa giao dịch', deleted)
   }
 
   const activeWalletCount = wallets.filter((w) => !w.archived).length
