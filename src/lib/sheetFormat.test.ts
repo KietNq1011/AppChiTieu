@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseBackup } from './backup'
-import { JSON_COL, META_TAB, SheetDataError, TABS, metaRevision, snapshotToTabs, tabsToBackup } from './sheetFormat'
+import type { Bill, Budget, Category, Pref, Tombstone, Transaction, Trip, TripExpense, TripMember, TripSettlement, Wallet } from '../db'
+import { JSON_COL, META_TAB, SHEET_FORMAT, SheetDataError, SheetVersionError, TABS, metaRevision, snapshotToTabs, tabsToBackup } from './sheetFormat'
 import { emptySnapshot, sameData, type DataSnapshot } from './sync'
 
 const sample = (): DataSnapshot => ({
@@ -85,5 +86,83 @@ describe('định dạng Google Sheet', () => {
     const noCol = asSheets(snapshotToTabs(sample(), 1))
     noCol.set('Ví', noCol.get('Ví')!.map((r) => r.slice(0, 4)))
     expect(() => tabsToBackup(noCol)).toThrow(/thiếu cột/)
+  })
+})
+
+describe('2 máy chạy 2 phiên bản app', () => {
+  it('Sheet do bản app mới hơn ghi -> báo cập nhật app, không đọc', () => {
+    const tabs = snapshotToTabs(sample(), 4)
+    tabs.get(META_TAB)!.find((r) => r[0] === 'format')![1] = SHEET_FORMAT + 1
+    expect(() => tabsToBackup(asSheets(tabs))).toThrow(SheetVersionError)
+    expect(() => tabsToBackup(asSheets(tabs))).toThrow(/cập nhật/)
+  })
+
+  it('cùng phiên bản, cũ hơn hoặc thiếu số phiên bản -> đọc bình thường', () => {
+    const tabs = asSheets(snapshotToTabs(sample(), 4))
+    expect(tabsToBackup(tabs)).not.toBeNull()
+    tabs.set(META_TAB, [])
+    expect(tabsToBackup(tabs)).not.toBeNull()
+  })
+
+  /**
+   * Các trường của từng bảng theo SHEET_FORMAT. Bản app cũ bỏ các trường nó không biết, nên khi thêm/bớt/đổi nghĩa
+   * trường nào phải TĂNG SHEET_FORMAT và thêm 1 mục mới ở đây (đừng sửa mục cũ) để máy chưa cập nhật ngừng ghi đè.
+   */
+  const FIELDS: Record<number, Record<keyof DataSnapshot, string>> = {
+    1: {
+      wallets: 'archived createdAt icon id initialBalance name type uid updatedAt',
+      categories: 'archived icon id kind name uid updatedAt',
+      transactions: 'amount billId billMonth categoryId createdAt date id kind note toWalletId tripId uid updatedAt walletId',
+      budgets: 'amount carryFrom carryOver categoryId uid updatedAt',
+      trips: 'closed createdAt id name uid updatedAt',
+      tripMembers: 'id isMe name tripId uid updatedAt',
+      tripExpenses: 'amount categoryId createdAt date desc id paidBy participantIds tripId uid updatedAt walletId',
+      tripSettlements: 'amount createdAt date direction id memberId tripId uid updatedAt walletId',
+      bills: 'active amount carryFrom carryOver categoryId createdAt dueDay id name skippedMonths startMonth uid updatedAt walletId',
+      prefs: 'key updatedAt value',
+      tombstones: 'deletedAt key table uid',
+    },
+  }
+  const m = { uid: 'u', updatedAt: 1 }
+  // Required<...>: thêm trường vào db.ts mà quên ở đây thì tsc báo lỗi
+  const full: {
+    wallets: Required<Wallet>
+    categories: Required<Category>
+    transactions: Required<Transaction>
+    budgets: Required<Budget>
+    trips: Required<Trip>
+    tripMembers: Required<TripMember>
+    tripExpenses: Required<TripExpense>
+    tripSettlements: Required<TripSettlement>
+    bills: Required<Bill>
+    prefs: Required<Pref>
+    tombstones: Required<Tombstone>
+  } = {
+    wallets: { id: 1, name: 'V', type: 'cash', icon: 'x', initialBalance: 0, archived: false, createdAt: 1, ...m },
+    categories: { id: 1, name: 'C', kind: 'expense', icon: 'x', archived: false, ...m },
+    transactions: { id: 1, kind: 'expense', amount: 1, walletId: 1, toWalletId: 1, categoryId: 1, date: '2026-12-01', note: '', createdAt: 1, tripId: 1, billId: 1, billMonth: '2026-12', ...m },
+    budgets: { categoryId: 1, amount: 1, carryOver: true, carryFrom: '2026-12', ...m },
+    trips: { id: 1, name: 'T', closed: false, createdAt: 1, ...m },
+    tripMembers: { id: 1, tripId: 1, name: 'M', isMe: true, ...m },
+    tripExpenses: { id: 1, tripId: 1, desc: '', amount: 1, paidBy: 1, participantIds: [1], categoryId: 1, walletId: 1, date: '2026-12-01', createdAt: 1, ...m },
+    tripSettlements: { id: 1, tripId: 1, memberId: 1, direction: 'in', amount: 1, walletId: 1, date: '2026-12-01', createdAt: 1, ...m },
+    bills: { id: 1, name: 'B', amount: 1, categoryId: 1, walletId: 1, dueDay: 1, startMonth: '2026-12', active: true, skippedMonths: [], carryOver: true, carryFrom: '2026-12', createdAt: 1, ...m },
+    prefs: { key: 'spendableCarryFrom', value: '2026-12', updatedAt: 1 },
+    tombstones: { key: 'wallets:u', table: 'wallets', uid: 'u', deletedAt: 1 },
+  }
+
+  it('đổi trường dữ liệu thì phải tăng SHEET_FORMAT', () => {
+    const now = Object.fromEntries(Object.entries(full).map(([k, r]) => [k, Object.keys(r).sort().join(' ')]))
+    expect(now).toEqual(FIELDS[SHEET_FORMAT])
+  })
+
+  it('đọc từ Sheet về không làm rơi trường nào', () => {
+    // toWalletId chỉ có ở giao dịch chuyển tiền, categoryId/bill* chỉ có ở chi -> cần cả 2 loại
+    const data = { ...Object.fromEntries(Object.entries(full).map(([k, r]) => [k, [r]])), transactions: [full.transactions, { ...full.transactions, id: 2, kind: 'transfer' }] } as unknown as DataSnapshot
+    const back = parseBackup(JSON.stringify(tabsToBackup(asSheets(snapshotToTabs(data, 1)))))
+    for (const [k, r] of Object.entries(full)) {
+      const kept = new Set((back[k as keyof DataSnapshot] as object[]).flatMap((x) => Object.entries(x).filter(([, v]) => v !== undefined).map(([f]) => f)))
+      expect([...kept].sort(), k).toEqual(Object.keys(r).sort())
+    }
   })
 })

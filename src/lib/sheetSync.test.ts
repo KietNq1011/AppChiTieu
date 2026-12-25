@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SheetDataError, type Cell } from './sheetFormat'
+import { SHEET_FORMAT, SheetDataError, SheetVersionError, type Cell } from './sheetFormat'
 import { SheetBusyError, syncOnce, type SheetApi } from './sheetSync'
 import { emptySnapshot, mergeSnapshots, sameData, type DataSnapshot } from './sync'
 
@@ -138,6 +138,18 @@ describe('đồng bộ qua Google Sheet', () => {
     await expect(syncOnce(sheet, 'id', phone.mergeIn)).rejects.toThrow(SheetDataError)
     expect(phone.data).toEqual(before)
     expect(sheet.writes).toBe(1)
+  })
+
+  it('Sheet do bản app mới hơn ghi: không gộp, không ghi đè (để không làm rơi trường mới)', async () => {
+    const sheet = new FakeSheet()
+    await syncOnce(sheet, 'id', device([tx(1, 'p1', 'Phở')]).mergeIn)
+    sheet.tabs.get('_meta')!.find((r) => r[0] === 'format')![1] = SHEET_FORMAT + 1
+    const before = structuredClone(sheet.tabs)
+    const old = device([tx(1, 'm1', 'Cà phê')])
+    const local = structuredClone(old.data)
+    await expect(syncOnce(sheet, 'id', old.mergeIn)).rejects.toThrow(SheetVersionError)
+    expect(old.data).toEqual(local)
+    expect(sheet.tabs).toEqual(before)
   })
 
   it('sửa tay cột dễ đọc trên Sheet: bị bỏ qua (app chỉ đọc _json)', async () => {

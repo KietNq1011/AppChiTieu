@@ -222,6 +222,12 @@ async function sheetProps(id: string): Promise<SheetProps[]> {
   return r.sheets.map((s) => s.properties)
 }
 
+/** Chữ luôn gửi dạng stringValue (không phải formulaValue), kể cả ghi chú bắt đầu bằng "=" */
+function cellData(v: Cell) {
+  if (v === '') return {}
+  return { userEnteredValue: typeof v === 'number' ? { numberValue: v } : typeof v === 'boolean' ? { boolValue: v } : { stringValue: v } }
+}
+
 export const googleSheetApi: SheetApi = {
   async read(id) {
     const have = new Set((await sheetProps(id)).map((p) => p.title))
@@ -242,21 +248,22 @@ export const googleSheetApi: SheetApi = {
     return metaRevision(new Map([[META_TAB, r.values ?? []]]))
   },
 
+  /**
+   * Ghi tất cả các tab trong ĐÚNG 1 request batchUpdate: Google áp dụng trọn vẹn hoặc không áp dụng gì,
+   * nên mất mạng / tắt app giữa chừng không làm Sheet bị trống hay ghi dở. Đừng tách thành xóa rồi ghi.
+   */
   async write(id, tabs: Map<string, Cell[][]>) {
     const props = new Map((await sheetProps(id)).map((p) => [p.title, p]))
-    // Đủ số dòng cho dữ liệu (ghi vượt kích thước lưới sẽ lỗi)
-    const resize = [...tabs].flatMap(([title, rows]) => {
+    const requests = [...tabs].flatMap(([title, rows]) => {
       const p = props.get(title)
-      return p
-        ? [{ updateSheetProperties: { properties: { sheetId: p.sheetId, gridProperties: { rowCount: rows.length + 50 } }, fields: 'gridProperties.rowCount' } }]
-        : []
+      if (!p) throw new Error(`Sheet thiếu tab “${title}” — đồng bộ lại để tạo lại tab`)
+      return [
+        // Đủ số dòng cho dữ liệu (ghi vượt kích thước lưới sẽ lỗi)
+        { updateSheetProperties: { properties: { sheetId: p.sheetId, gridProperties: { rowCount: rows.length + 50 } }, fields: 'gridProperties.rowCount' } },
+        // range = cả tab: ô không có trong rows được xóa, nên không còn sót dòng cũ
+        { updateCells: { range: { sheetId: p.sheetId }, rows: rows.map((r) => ({ values: r.map(cellData) })), fields: 'userEnteredValue' } },
+      ]
     })
-    if (resize.length) await gfetch(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: resize }) })
-    await gfetch(`${SHEETS}/${id}/values:batchClear`, { method: 'POST', body: JSON.stringify({ ranges: [...tabs.keys()].map((t) => `${quote(t)}!A1:Z`) }) })
-    await gfetch(`${SHEETS}/${id}/values:batchUpdate`, {
-      method: 'POST',
-      // RAW: không để Sheets hiểu nhầm ghi chú "=..." thành công thức
-      body: JSON.stringify({ valueInputOption: 'RAW', data: [...tabs].map(([t, values]) => ({ range: `${quote(t)}!A1`, values })) }),
-    })
+    await gfetch(`${SHEETS}/${id}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests }) })
   },
 }
