@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { CategorySheet } from '../components/CategorySheet'
 import { CategoryBars, Legend, TrendChart, TrendTable } from '../components/Charts'
 import { EmptyState, MonthPicker, Segmented, TopBar } from '../components/Controls'
 import { StatusIcon } from '../components/Icon'
@@ -23,6 +24,8 @@ export function Stats({ month, setMonth }: { month: string; setMonth: (m: string
   const txs = useTransactionsBetween(carryLoadFrom([shiftMonth(month, -(TREND_MONTHS - 1)), carryFrom], month), month)
   const [kind, setKind] = useState<CategoryKind>('expense')
   const [showTable, setShowTable] = useState(false)
+  /** Danh mục đang xem giao dịch */
+  const [picked, setPicked] = useState<number | null>(null)
 
   const bills = useBillsOrEmpty()
   const billTxs = useBillTransactions()
@@ -55,6 +58,7 @@ export function Stats({ month, setMonth }: { month: string; setMonth: (m: string
               rows={rows}
               categoryById={categoryById}
               color={kind === 'expense' ? 'var(--series-expense)' : 'var(--series-income)'}
+              onPick={setPicked}
             />
           )}
         </section>
@@ -88,6 +92,7 @@ export function Stats({ month, setMonth }: { month: string; setMonth: (m: string
           )}
         </section>
       </main>
+      {picked != null && <CategorySheet categoryId={picked} kind={kind} month={month} monthTxs={monthTxs} onClose={() => setPicked(null)} />}
     </>
   )
 }

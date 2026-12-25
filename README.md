@@ -8,7 +8,7 @@ App quản lý thu chi cá nhân cho điện thoại. Chạy offline, dữ liệ
 |---|---|
 | Tổng quan | Tổng số dư các ví, chi phí cố định sắp đến hạn / quá hạn, thu/chi/chênh lệch theo tháng, **còn tiêu được**, cảnh báo ngân sách, giao dịch gần đây |
 | Giao dịch | Danh sách theo ngày, lọc theo loại / ví, tìm theo ghi chú |
-| Thống kê | **Cá nhân:** chi/thu theo danh mục, cố định vs linh hoạt, còn tiêu được, cột Thu–Chi 6 tháng, xem dạng bảng. **Đi chung:** chia tiền nhóm khi đi chơi (xem bên dưới) |
+| Thống kê | **Cá nhân:** chi/thu theo danh mục (chạm vào danh mục để xem, sửa giao dịch của nó), cố định vs linh hoạt, còn tiêu được, cột Thu–Chi 6 tháng, xem dạng bảng. **Đi chung:** chia tiền nhóm khi đi chơi (xem bên dưới) |
 | Ngân sách | **Hạn mức:** hạn mức chi mỗi tháng theo danh mục, cảnh báo khi dùng ≥ 80% và khi vượt. **Cố định:** chi phí cố định hằng tháng (xem bên dưới) |
 | Ví | Nhiều ví (tiền mặt, ngân hàng, thẻ, ví điện tử…), số dư từng ví, chuyển tiền giữa ví |
 | Cài đặt | Giao diện Sáng / Tối / Theo máy, quản lý danh mục, sao lưu / khôi phục JSON, xuất CSV (Excel), cài app |
@@ -150,7 +150,7 @@ src/
     google.ts           Đăng nhập Google (GIS token) + gọi Drive/Sheets REST API
     sheetController.ts  Tự đồng bộ: hẹn giờ, online, mở lại app, trạng thái (useSheetSync)
     install.ts          Bắt sự kiện cài PWA
-  components/           Sheet, Controls, TxList, TransactionForm, Charts, Icon, Bills (dòng, chi tiết, đã trả, form), SyncCard (gửi / nhận & gộp file), SheetSync (thẻ Google Sheet, thanh nhắc đăng nhập)
+  components/           Sheet, Controls, TxList, TransactionForm, Charts, Icon, CategorySheet (giao dịch của 1 danh mục), Bills (dòng, chi tiết, đã trả, form), SyncCard (gửi / nhận & gộp file), SheetSync (thẻ Google Sheet, thanh nhắc đăng nhập)
   screens/              Overview, Transactions, Stats, Budgets, Wallets, Settings, Group (danh sách chuyến), Trip (chi tiết chuyến)
 ```
 
@@ -159,7 +159,7 @@ src/
 ```bash
 npm test                          # unit test
 npm run test:e2e                  # chạy app trên Chrome thật (ẩn), khoảng 2 phút
-npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, file-sync, google-sheet
+npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, category, file-sync, google-sheet
 ```
 
 Bài `google-sheet` dùng Google giả chạy trên máy, không gọi Google thật. Chrome ở chỗ khác thì đặt biến `CHROME_PATH`.

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { Category } from '../db'
 import { niceScale, type CategoryTotal, type MonthPoint } from '../lib/finance'
 import { formatCompact, formatVND, monthLabel, shortMonthLabel } from '../lib/format'
+import { Icon } from './Icon'
 import { CategoryTile } from './Tile'
 
 /* Màu series lấy từ CSS vars (--series-income / --series-expense), có bản sáng & tối riêng. */
@@ -149,15 +150,17 @@ export function TrendTable({ data }: { data: MonthPoint[] }) {
   )
 }
 
-/** Thanh ngang xếp hạng, 1 màu; tên + số tiền + % ghi trực tiếp. */
+/** Thanh ngang xếp hạng, 1 màu; tên + số tiền + % ghi trực tiếp. Có onPick thì chạm vào dòng để xem chi tiết. */
 export function CategoryBars({
   rows,
   categoryById,
   color,
+  onPick,
 }: {
   rows: CategoryTotal[]
   categoryById: Map<number, Category>
   color: string
+  onPick?: (categoryId: number) => void
 }) {
   const sum = rows.reduce((s, r) => s + r.total, 0)
   const max = rows[0]?.total ?? 0
@@ -166,20 +169,32 @@ export function CategoryBars({
       {rows.map((r) => {
         const c = categoryById.get(r.categoryId)
         const pct = sum ? (r.total / sum) * 100 : 0
-        return (
-          <li key={r.categoryId} className="tile-row">
+        const body = (
+          <>
             <CategoryTile category={c} small />
-            <div className="tile-body">
-              <div className="rank-head">
+            <span className="tile-body">
+              <span className="rank-head">
                 <span className="rank-name">{c?.name ?? 'Không rõ'}</span>
                 <span className="rank-value tabnum">
                   {formatVND(r.total)} <span className="muted">· {pct < 1 ? '<1' : Math.round(pct)}%</span>
                 </span>
-              </div>
-              <div className="track" aria-hidden="true">
-                <div className="fill" style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: color }} />
-              </div>
-            </div>
+              </span>
+              <span className="track" aria-hidden="true">
+                <span className="fill" style={{ width: `${max ? (r.total / max) * 100 : 0}%`, background: color }} />
+              </span>
+            </span>
+          </>
+        )
+        return onPick ? (
+          <li key={r.categoryId}>
+            <button type="button" className="tile-row rank-btn" aria-haspopup="dialog" onClick={() => onPick(r.categoryId)}>
+              {body}
+              <Icon name="chevronRight" size={18} />
+            </button>
+          </li>
+        ) : (
+          <li key={r.categoryId} className="tile-row">
+            {body}
           </li>
         )
       })}

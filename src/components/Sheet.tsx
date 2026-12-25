@@ -2,7 +2,10 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 
-/** Bottom sheet dạng modal. Đóng bằng: nút X, chạm nền mờ, phím Esc, hoặc đổi tab. */
+/** Các bảng đang mở, bảng trên cùng ở cuối (VD danh sách giao dịch -> form sửa) */
+const openSheets: symbol[] = []
+
+/** Bottom sheet dạng modal. Đóng bằng: nút X, chạm nền mờ, phím Esc (chỉ bảng trên cùng), hoặc đổi tab (tất cả). */
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const onCloseRef = useRef(onClose)
   const titleId = useId()
@@ -13,18 +16,21 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose])
 
   useEffect(() => {
+    const me = Symbol()
+    openSheets.push(me)
     const close = () => onCloseRef.current()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape' && openSheets.at(-1) === me) close()
     }
-    const prevOverflow = document.body.style.overflow
     const prevFocus = document.activeElement as HTMLElement | null
     document.body.style.overflow = 'hidden'
     window.addEventListener('keydown', onKey)
     window.addEventListener('hashchange', close)
     if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
     return () => {
-      document.body.style.overflow = prevOverflow
+      openSheets.splice(openSheets.indexOf(me), 1)
+      // Còn bảng khác đang mở thì trang phía sau vẫn đứng yên
+      if (!openSheets.length) document.body.style.overflow = ''
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('hashchange', close)
       prevFocus?.focus?.()

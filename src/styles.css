@@ -766,6 +766,37 @@ main > .segmented {
 .rank-value {
   white-space: nowrap;
 }
+.rank-list .track,
+.rank-list .fill {
+  display: block;
+}
+/* Dòng chạm được: vùng chạm liền nhau, khoảng cách nhìn thấy như cũ */
+.rank-list:has(.rank-btn) {
+  gap: 0;
+  margin: -7px 0;
+}
+.rank-btn {
+  width: 100%;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.rank-btn > svg {
+  flex: none;
+  margin-left: -4px;
+  color: var(--text-2);
+}
+.cat-sheet-sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.cat-sheet-sum strong {
+  font-size: 18px;
+}
 .stat-total {
   display: flex;
   justify-content: space-between;
