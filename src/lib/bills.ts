@@ -1,7 +1,8 @@
 /** Chi phí cố định hằng tháng — hàm thuần, dễ test. */
 import type { Bill, Transaction } from '../db'
+import { amountAt } from './amounts'
 import { totals } from './finance'
-import { monthOf, parseISODate, shiftMonth, shortDate, todayISO } from './format'
+import { formatVND, monthOf, parseISODate, shiftMonth, shortDate, todayISO } from './format'
 
 /** Còn ≤ số ngày này tới hạn thì coi là "sắp đến hạn" */
 export const DUE_SOON_DAYS = 3
@@ -28,6 +29,8 @@ export interface BillStatus {
   bill: Bill
   month: string
   state: BillState
+  /** Số dự kiến của riêng tháng này (chưa tính kết chuyển, chưa xét bỏ qua) */
+  amount: number
   dueDate: string
   /** Âm = đã quá hạn bấy nhiêu ngày */
   daysLeft: number
@@ -65,7 +68,7 @@ export function billCarryIn(bill: Bill, month: string, billTxs: Transaction[]): 
     paid.set(t.billMonth, (paid.get(t.billMonth) ?? 0) + t.amount)
   }
   let balance = 0
-  for (let m = start; m < month; m = shiftMonth(m, 1)) balance += (bill.skippedMonths.includes(m) ? 0 : bill.amount) - (paid.get(m) ?? 0)
+  for (let m = start; m < month; m = shiftMonth(m, 1)) balance += (bill.skippedMonths.includes(m) ? 0 : amountAt(bill, m)) - (paid.get(m) ?? 0)
   return balance
 }
 
@@ -78,7 +81,8 @@ export function billStatus(bill: Bill, month: string, billTxs: Transaction[], to
   const daysLeft = daysBetween(today, dueDate)
   const skipped = bill.skippedMonths.includes(month)
   const byDue = (): BillState => (daysLeft < 0 ? 'overdue' : daysLeft <= DUE_SOON_DAYS ? 'dueSoon' : 'upcoming')
-  const base = { bill, month, dueDate, daysLeft, paid, payments }
+  const amount = amountAt(bill, month)
+  const base = { bill, month, amount, dueDate, daysLeft, paid, payments }
 
   // Không kết chuyển: trả bao nhiêu cũng tính là đã trả (hợp với khoản thay đổi như điện, nước)
   if (!bill.carryOver || month < carryStart(bill)) {
@@ -86,8 +90,8 @@ export function billStatus(bill: Bill, month: string, billTxs: Transaction[], to
     return {
       ...base,
       state,
-      expected: payments.length ? paid : bill.amount,
-      remaining: state === 'paid' || state === 'skipped' ? 0 : bill.amount,
+      expected: payments.length ? paid : amount,
+      remaining: state === 'paid' || state === 'skipped' ? 0 : amount,
       carriedIn: 0,
       balance: 0,
     }
@@ -95,7 +99,7 @@ export function billStatus(bill: Bill, month: string, billTxs: Transaction[], to
 
   // Kết chuyển: phải trả đủ; tháng đã qua mà còn thiếu thì chuyển sang tháng sau
   const carriedIn = billCarryIn(bill, month, billTxs)
-  const expected = (skipped ? 0 : bill.amount) + carriedIn
+  const expected = (skipped ? 0 : amount) + carriedIn
   const balance = expected - paid
   let state: BillState
   if (balance <= 0) state = skipped && paid === 0 ? 'skipped' : 'paid'
@@ -165,7 +169,6 @@ export interface Spendable {
   left: number
   /** Chỉ có khi đang xem tháng hiện tại */
   daysRemaining?: number
-  perDay?: number
 }
 
 export function spendable(monthTxs: Transaction[], statuses: BillStatus[], month: string, today = todayISO(), carryIn = 0): Spendable {
@@ -174,10 +177,7 @@ export function spendable(monthTxs: Transaction[], statuses: BillStatus[], month
   const fixedDue = statuses.filter(isUnpaid).reduce((s, x) => s + x.remaining, 0)
   const left = carryIn + income - fixedPaid - fixedDue - flexible
   const result: Spendable = { income, fixedPaid, fixedDue, flexible, carryIn, left }
-  if (monthOf(today) === month) {
-    result.daysRemaining = daysInMonth(month) - Number(today.slice(8, 10)) + 1
-    if (left > 0) result.perDay = Math.floor(left / result.daysRemaining)
-  }
+  if (monthOf(today) === month) result.daysRemaining = daysInMonth(month) - Number(today.slice(8, 10)) + 1
   return result
 }
 
@@ -205,6 +205,19 @@ export function todayBudget(s: Spendable, monthTxs: Transaction[], today = today
   }
 }
 
+/** Số gợi ý mỗi ngày: làm tròn xuống nghìn cho dễ đọc */
+const roundK = (n: number) => (n >= 1000 ? Math.floor(n / 1000) * 1000 : n)
+
+/** Nhãn + số "hôm nay" để hiển thị; Tổng quan và Thống kê dùng chung nên luôn ra cùng một số. */
+export function todayText(day: TodayBudget): { label: string; value: number; next?: string } {
+  if (day.left >= 0) return { label: 'Hôm nay còn tiêu được', value: roundK(day.left) }
+  return {
+    label: 'Hôm nay đã tiêu quá',
+    value: -day.left,
+    next: day.nextPerDay == null ? undefined : `Từ mai còn khoảng ${formatVND(roundK(day.nextPerDay))} mỗi ngày`,
+  }
+}
+
 /** Lần trả gần nhất trước tháng `month` (để gợi ý số tiền, VD tiền điện tháng trước). */
 export function lastPayment(bill: Bill, billTxs: Transaction[], month: string): Transaction | undefined {
   return billTxs
@@ -221,6 +234,7 @@ export function linkCandidates(bill: Bill, month: string, txs: Transaction[], li
   const from = `${shiftMonth(month, -1)}-01`
   const to = `${shiftMonth(month, 1)}-31`
   const due = dueDateOf(month, bill.dueDay)
+  const amount = amountAt(bill, month)
   const sameCat = (t: Transaction) => t.categoryId === bill.categoryId
   return txs
     .filter(
@@ -230,7 +244,7 @@ export function linkCandidates(bill: Bill, month: string, txs: Transaction[], li
         t.tripId == null &&
         t.date >= from &&
         t.date <= to &&
-        (sameCat(t) || Math.abs(t.amount - bill.amount) <= bill.amount * 0.1),
+        (sameCat(t) || Math.abs(t.amount - amount) <= amount * 0.1),
     )
     .sort(
       (a, b) =>

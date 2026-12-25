@@ -1,10 +1,8 @@
 import type { Transaction } from '../db'
-import { todayBudget, type Spendable } from '../lib/bills'
+import { todayBudget, todayText, type Spendable } from '../lib/bills'
 import { formatVND } from '../lib/format'
 import { Icon } from './Icon'
 
-/** Số gợi ý mỗi ngày: làm tròn xuống nghìn cho dễ đọc */
-const roundK = (n: number) => (n >= 1000 ? Math.floor(n / 1000) * 1000 : n)
 const signed = (n: number) => `${n < 0 ? '−' : ''}${formatVND(Math.abs(n))}`
 
 /**
@@ -50,13 +48,9 @@ export function TodayHero({
     )
 
   const over = now.left < 0
-  const dayOver = !over && day.left < 0
+  const text = todayText(day)
   const pct = Math.round(((now.fixedPaid + now.fixedDue + now.flexible) / usable) * 100)
-  const [label, value] = over
-    ? ['Tháng này đã tiêu vượt', -now.left]
-    : dayOver
-      ? ['Hôm nay đã tiêu quá', -day.left]
-      : ['Hôm nay còn tiêu được', roundK(day.left)]
+  const [label, value] = over ? ['Tháng này đã tiêu vượt', -now.left] : [text.label, text.value]
 
   return (
     <section className={over ? 'hero hero-today hero-over' : 'hero hero-today'} aria-label="Hôm nay">
@@ -65,9 +59,7 @@ export function TodayHero({
       <span className="hero-sub">
         {over
           ? 'Chi (kể cả cố định chưa trả) nhiều hơn thu nhập'
-          : dayOver && day.nextPerDay != null
-            ? `Từ mai còn khoảng ${formatVND(roundK(day.nextPerDay))} mỗi ngày`
-            : `Tháng này còn ${formatVND(now.left)} cho ${now.daysRemaining} ngày`}
+          : (text.next ?? `Tháng này còn ${formatVND(now.left)} cho ${now.daysRemaining} ngày`)}
       </span>
       <div className="hero-bar" role="meter" aria-label="Đã dùng trong tháng" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)}>
         <div style={{ width: `${Math.min(100, pct)}%` }} />

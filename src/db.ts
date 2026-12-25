@@ -58,8 +58,10 @@ export interface Transaction extends SyncMeta {
 export interface Bill extends SyncMeta {
   id: number
   name: string
-  /** Số tiền dự kiến mỗi tháng (khi trả có thể sửa) */
+  /** Số tiền dự kiến mỗi tháng (khi trả có thể sửa); số mới nhất, tính theo tháng thì dùng amountAt() */
   amount: number
+  /** Các số tiền cũ trước khi đổi */
+  pastAmounts?: PastAmount[]
   categoryId: number
   /** Ví mặc định khi trả */
   walletId: number
@@ -75,6 +77,12 @@ export interface Bill extends SyncMeta {
   /** Tháng bắt đầu tính kết chuyển (YYYY-MM) */
   carryFrom?: string
   createdAt: number
+}
+
+/** Số tiền cũ của khoản cố định / hạn mức, áp dụng đến hết tháng `until` (YYYY-MM) */
+export interface PastAmount {
+  until: string
+  amount: number
 }
 
 // ---- Đi chung (chia tiền nhóm) ----
@@ -124,10 +132,13 @@ export interface TripSettlement extends SyncMeta {
   createdAt: number
 }
 
-/** Hạn mức chi mỗi tháng cho 1 danh mục chi (áp dụng cho mọi tháng). uid = uid của danh mục. */
+/** Hạn mức chi mỗi tháng cho 1 danh mục chi. uid = uid của danh mục. */
 export interface Budget extends SyncMeta {
   categoryId: number
+  /** Số mới nhất, tính theo tháng thì dùng amountAt() */
   amount: number
+  /** Các hạn mức cũ trước khi đổi */
+  pastAmounts?: PastAmount[]
   /** Kết chuyển: phần dư (+) / vượt (−) cuối tháng thành số dư đầu kỳ tháng sau */
   carryOver?: boolean
   /** Tháng bắt đầu tính kết chuyển (YYYY-MM); số dư đầu kỳ của tháng này = 0 */

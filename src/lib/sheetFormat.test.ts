@@ -19,7 +19,7 @@ const sample = (): DataSnapshot => ({
     { id: 2, kind: 'income', amount: 20_000_000, walletId: 2, categoryId: 2, date: '2026-12-05', note: '', createdAt: 6, uid: 't2', updatedAt: 6 },
     { id: 3, kind: 'transfer', amount: 1_000_000, walletId: 2, toWalletId: 1, date: '2026-12-03', note: 'Rút', createdAt: 7, uid: 't3', updatedAt: 7 },
   ],
-  budgets: [{ categoryId: 1, amount: 3_000_000, carryOver: true, carryFrom: '2026-11', uid: 'default:categories:1', updatedAt: 8 }],
+  budgets: [{ categoryId: 1, amount: 3_000_000, pastAmounts: [{ until: '2026-11', amount: 2_500_000 }], carryOver: true, carryFrom: '2026-11', uid: 'default:categories:1', updatedAt: 8 }],
   prefs: [{ key: 'spendableCarryFrom', value: '2026-10', updatedAt: 9 }],
   tombstones: [{ key: 'transactions:old', table: 'transactions', uid: 'old', deletedAt: 10 }],
 })
@@ -122,6 +122,20 @@ describe('2 máy chạy 2 phiên bản app', () => {
       prefs: 'key updatedAt value',
       tombstones: 'deletedAt key table uid',
     },
+    // + pastAmounts ở budgets, bills
+    2: {
+      wallets: 'archived createdAt icon id initialBalance name type uid updatedAt',
+      categories: 'archived icon id kind name uid updatedAt',
+      transactions: 'amount billId billMonth categoryId createdAt date id kind note toWalletId tripId uid updatedAt walletId',
+      budgets: 'amount carryFrom carryOver categoryId pastAmounts uid updatedAt',
+      trips: 'closed createdAt id name uid updatedAt',
+      tripMembers: 'id isMe name tripId uid updatedAt',
+      tripExpenses: 'amount categoryId createdAt date desc id paidBy participantIds tripId uid updatedAt walletId',
+      tripSettlements: 'amount createdAt date direction id memberId tripId uid updatedAt walletId',
+      bills: 'active amount carryFrom carryOver categoryId createdAt dueDay id name pastAmounts skippedMonths startMonth uid updatedAt walletId',
+      prefs: 'key updatedAt value',
+      tombstones: 'deletedAt key table uid',
+    },
   }
   const m = { uid: 'u', updatedAt: 1 }
   // Required<...>: thêm trường vào db.ts mà quên ở đây thì tsc báo lỗi
@@ -141,12 +155,12 @@ describe('2 máy chạy 2 phiên bản app', () => {
     wallets: { id: 1, name: 'V', type: 'cash', icon: 'x', initialBalance: 0, archived: false, createdAt: 1, ...m },
     categories: { id: 1, name: 'C', kind: 'expense', icon: 'x', archived: false, ...m },
     transactions: { id: 1, kind: 'expense', amount: 1, walletId: 1, toWalletId: 1, categoryId: 1, date: '2026-12-01', note: '', createdAt: 1, tripId: 1, billId: 1, billMonth: '2026-12', ...m },
-    budgets: { categoryId: 1, amount: 1, carryOver: true, carryFrom: '2026-12', ...m },
+    budgets: { categoryId: 1, amount: 1, pastAmounts: [{ until: '2026-11', amount: 2 }], carryOver: true, carryFrom: '2026-12', ...m },
     trips: { id: 1, name: 'T', closed: false, createdAt: 1, ...m },
     tripMembers: { id: 1, tripId: 1, name: 'M', isMe: true, ...m },
     tripExpenses: { id: 1, tripId: 1, desc: '', amount: 1, paidBy: 1, participantIds: [1], categoryId: 1, walletId: 1, date: '2026-12-01', createdAt: 1, ...m },
     tripSettlements: { id: 1, tripId: 1, memberId: 1, direction: 'in', amount: 1, walletId: 1, date: '2026-12-01', createdAt: 1, ...m },
-    bills: { id: 1, name: 'B', amount: 1, categoryId: 1, walletId: 1, dueDay: 1, startMonth: '2026-12', active: true, skippedMonths: [], carryOver: true, carryFrom: '2026-12', createdAt: 1, ...m },
+    bills: { id: 1, name: 'B', amount: 1, pastAmounts: [{ until: '2026-11', amount: 2 }], categoryId: 1, walletId: 1, dueDay: 1, startMonth: '2026-12', active: true, skippedMonths: [], carryOver: true, carryFrom: '2026-12', createdAt: 1, ...m },
     prefs: { key: 'spendableCarryFrom', value: '2026-12', updatedAt: 1 },
     tombstones: { key: 'wallets:u', table: 'wallets', uid: 'u', deletedAt: 1 },
   }

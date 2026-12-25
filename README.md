@@ -60,6 +60,8 @@ Bật riêng cho từng mục: ô **Kết chuyển sang tháng sau** trong form 
   Số dư đầu kỳ = Σ (thu − chi − cố định chưa trả của chính tháng đó) từ “Tính từ tháng” đến tháng trước, dư thì cộng, vượt thì trừ.
   Khoản cố định quá hạn tháng trước đã trừ trong số dư đầu kỳ nên tháng này không trừ lại; trả muộn sang tháng này thì số còn tiêu được không đổi.
   Nên chọn tháng đã ghi đủ thu nhập, nếu không số dư đầu kỳ sẽ âm.
+- **Đổi số tiền / hạn mức:** khi sửa, ô **Số tiền mới áp dụng từ** cho chọn tháng bắt đầu; các tháng trước giữ số cũ nên số dư đầu kỳ không bị tính lại. Mặc định: tháng này (khoản cố định đã trả tháng này thì là tháng sau).
+  Chọn “Mọi tháng” chỉ khi số cũ nhập sai. Đã lỡ đổi bằng bản app trước 0.2.1: sửa về số cũ với “Mọi tháng”, lưu, rồi sửa sang số mới và chọn đúng tháng bắt đầu.
 - Kết chuyển chỉ tính lại từ dữ liệu, không ghi thêm giao dịch nào; tắt đi là về như cũ. Cài đặt kết chuyển có trong file sao lưu.
 
 ## Chạy
@@ -132,13 +134,14 @@ src/
   App.tsx               Hash router + bottom nav + FAB
   lib/
     finance.ts          Tính số dư, tổng, ngân sách, chuỗi tháng (thuần, có test)
+    amounts.ts          Số tiền theo tháng của khoản cố định / hạn mức khi đổi giữa chừng (thuần, có test)
     split.ts            Đi chung: chia đều, ai trả/chịu, cấn trừ, suy ra giao dịch sổ cá nhân (thuần, có test)
     tripStore.ts        Ghi dữ liệu chuyến đi + dựng lại giao dịch tự động (1 transaction)
     bills.ts            Chi phí cố định: hạn, trạng thái, đã trả/còn phải trả, cố định vs linh hoạt, còn tiêu được (thuần, có test)
     budgetAlert.ts      Thông báo chạm/vượt hạn mức sau khi ghi khoản chi
     theme.ts            Giao diện Sáng / Tối / Theo máy
     format.ts           Định dạng VND, ngày tháng (có test)
-    backup.ts           Sao lưu / khôi phục JSON v4 (nhận cả v1–v3; có kiểm tra dữ liệu), xuất CSV (có test)
+    backup.ts           Sao lưu / khôi phục JSON v5 (nhận cả v1–v4; có kiểm tra dữ liệu), xuất CSV (có test)
     sync.ts             Gộp dữ liệu 2 máy: khớp uid, bản mới hơn thắng, dấu xóa, toàn vẹn tham chiếu (thuần, có test)
     sheetFormat.ts      Dữ liệu <-> nội dung các tab Google Sheet (thuần, có test)
     sheetSync.ts        1 lượt đồng bộ Sheet: đọc → gộp → ghi, kiểm tra revision (thuần, có test với Sheet giả)

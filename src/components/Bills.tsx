@@ -14,9 +14,11 @@ import {
   type BillState,
   type BillStatus,
 } from '../lib/bills'
+import { changeAmount, nextAmount } from '../lib/amounts'
 import { budgetAlert } from '../lib/budgetAlert'
 import { currentMonth, formatCompact, formatVND, monthLabel, monthOf, shiftMonth, shortDate, shortMonthLabel, todayISO } from '../lib/format'
 import { useUI } from '../ui'
+import { ALL_MONTHS, AmountFrom } from './AmountFrom'
 import { DateField } from './DateField'
 import { AmountInput } from './Controls'
 import { StatusIcon } from './Icon'
@@ -92,7 +94,7 @@ export function BillStateText({ s }: { s: BillStatus }) {
 
 /** Số tiền hiện bên phải: chưa trả = còn phải trả, đã trả = số đã trả, đã kết chuyển = phần chuyển đi */
 export const billAmount = (s: BillStatus) =>
-  isUnpaid(s) ? s.remaining : s.state === 'carried' ? s.balance : s.state === 'skipped' ? s.bill.amount : s.paid
+  isUnpaid(s) ? s.remaining : s.state === 'carried' ? s.balance : s.state === 'skipped' ? s.amount : s.paid
 
 /** Ghi chú kết chuyển / trả 1 phần: "gồm 500.000 ₫ còn thiếu T11 · đã trả 1.000.000 ₫" */
 export function carryNote(s: BillStatus): string {
@@ -196,6 +198,7 @@ function BillDetail({
   const ui = useUI()
   const { walletById, categoryById } = useLookup()
   const { bill, month } = status
+  const next = nextAmount(bill, month)
   const cat = categoryById.get(bill.categoryId)
   const wallet = walletById.get(bill.walletId)
   const history = billHistory(bill, month, billTxs, 6, today)
@@ -260,7 +263,7 @@ function BillDetail({
             </tr>
             <tr>
               <th scope="row">Phát sinh tháng này</th>
-              <td>{formatVND(status.state === 'skipped' || bill.skippedMonths.includes(month) ? 0 : bill.amount)}</td>
+              <td>{formatVND(status.state === 'skipped' || bill.skippedMonths.includes(month) ? 0 : status.amount)}</td>
             </tr>
             <tr>
               <th scope="row">Đã trả</th>
@@ -279,8 +282,14 @@ function BillDetail({
       <dl className="facts">
         <div>
           <dt>Dự kiến mỗi tháng</dt>
-          <dd className="tabnum">{formatVND(bill.amount)}</dd>
+          <dd className="tabnum">{formatVND(status.amount)}</dd>
         </div>
+        {next && (
+          <div>
+            <dt>Từ {lower(next.from)}</dt>
+            <dd className="tabnum">{formatVND(next.amount)}</dd>
+          </div>
+        )}
         <div>
           <dt>Đến hạn</dt>
           <dd>Ngày {bill.dueDay} hằng tháng</dd>
@@ -369,7 +378,7 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
     [],
   )
 
-  const [amount, setAmount] = useState(status.remaining || bill.amount)
+  const [amount, setAmount] = useState(status.remaining || status.amount)
   const [walletId, setWalletId] = useState<number | undefined>(bill.walletId)
   const [date, setDate] = useState(todayISO)
   const [note, setNote] = useState(`${bill.name} – ${lower(month)}`)
@@ -402,11 +411,11 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
   }
 
   const quick = [
-    ...(bill.carryOver && status.remaining !== bill.amount && status.remaining > 0
+    ...(bill.carryOver && status.remaining !== status.amount && status.remaining > 0
       ? [{ label: `Còn thiếu ${formatCompact(status.remaining)}`, value: status.remaining }]
       : []),
-    { label: `Dự kiến ${formatCompact(bill.amount)}`, value: bill.amount },
-    ...(last && last.amount !== bill.amount ? [{ label: `Lần trước ${formatCompact(last.amount)}`, value: last.amount }] : []),
+    { label: `Dự kiến ${formatCompact(status.amount)}`, value: status.amount },
+    ...(last && last.amount !== status.amount ? [{ label: `Lần trước ${formatCompact(last.amount)}`, value: last.amount }] : []),
   ]
 
   async function onSubmit(e: FormEvent) {
@@ -429,10 +438,11 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
           billId: bill.id,
           billMonth: month,
         })
-        const changes: { skippedMonths?: string[]; amount?: number } = {}
+        const changes: Partial<Pick<Bill, 'skippedMonths' | 'amount' | 'pastAmounts'>> = {}
         if (bill.skippedMonths.includes(month)) changes.skippedMonths = bill.skippedMonths.filter((m) => m !== month)
-        if (updateDefault && amount !== bill.amount) changes.amount = amount
-        if (changes.skippedMonths || changes.amount != null) await db.bills.update(bill.id, changes)
+        // Từ tháng đang trả trở đi; các tháng trước giữ số cũ. pastAmounts: undefined = xóa trường
+        if (updateDefault && amount !== status.amount) Object.assign(changes, { pastAmounts: undefined }, changeAmount(bill, amount, month, bill.startMonth))
+        if (Object.keys(changes).length) await db.bills.update(bill.id, changes)
       })
       onClose()
       const alert = await budgetAlert(bill.categoryId, date, categoryById.get(bill.categoryId)?.name ?? 'Danh mục')
@@ -504,7 +514,7 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
               : `Trả dư ${formatVND(amount - status.remaining)} — sẽ trừ vào khoản tháng sau.`}
           </p>
         )}
-        {!bill.carryOver && amount > 0 && amount !== bill.amount && (
+        {!bill.carryOver && amount > 0 && amount !== status.amount && (
           <label className="check-row">
             <input type="checkbox" checked={updateDefault} onChange={(e) => setUpdateDefault(e.target.checked)} />
             Dùng số này làm số dự kiến cho các tháng sau
@@ -559,6 +569,8 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
   const { wallets, categories } = useLookup()
   const [name, setName] = useState(bill?.name ?? '')
   const [amount, setAmount] = useState(bill?.amount ?? 0)
+  /** Đổi số tiền: áp dụng từ tháng nào; '' = chưa chọn, dùng mặc định */
+  const [amountFrom, setAmountFrom] = useState('')
   const [dueDay, setDueDay] = useState(bill?.dueDay ?? Number(todayISO().slice(8, 10)))
   const [categoryId, setCategoryId] = useState(bill?.categoryId)
   const [walletId, setWalletId] = useState(bill?.walletId)
@@ -576,7 +588,12 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
 
   const catOptions = categories.filter((c) => c.kind === 'expense' && (!c.archived || c.id === categoryId))
   const walletOptions = wallets.filter((w) => !w.archived || w.id === walletId)
-  const payCount = useLiveQuery(() => (bill ? db.transactions.where('billId').equals(bill.id).count() : 0), [bill?.id], 0)
+  const payments = useLiveQuery(() => (bill ? db.transactions.where('billId').equals(bill.id).toArray() : []), [bill?.id], [])
+  const payCount = payments.length
+  // Tháng này đã trả (hoặc bỏ qua) thì số mới mặc định tính từ tháng sau
+  const nowState = bill && billStatus(bill, currentMonth(), payments)?.state
+  const defaultFrom = nowState === 'paid' || nowState === 'skipped' ? shiftMonth(currentMonth(), 1) : currentMonth()
+  const amountFromShown = amountFrom || (startMonth > defaultFrom ? startMonth : defaultFrom)
 
   // Mặc định khi tạo mới: danh mục "Hóa đơn" (nếu còn), ví dùng lần trước
   useEffect(() => {
@@ -609,9 +626,12 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
     // Bật lại sau khi tạm dừng: không tính nợ cho các tháng đã tạm dừng
     let cf = carryFromShown
     if (carryOver && bill && !bill.active && !paused && cf < currentMonth()) cf = currentMonth()
+    // pastAmounts: undefined = xóa trường (Dexie update)
+    const changed = bill && amount !== bill.amount && { pastAmounts: undefined, ...changeAmount(bill, amount, amountFromShown === ALL_MONTHS ? undefined : amountFromShown, startMonth) }
     const data = {
       name: n,
       amount,
+      ...changed,
       dueDay,
       categoryId,
       walletId,
@@ -628,7 +648,8 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
       return setError(`Không lưu được: ${err instanceof Error ? err.message : String(err)}`)
     }
     onClose()
-    ui.toast(bill ? 'Đã lưu khoản cố định' : `Đã thêm “${n}”`)
+    const later = changed && nextAmount(changed, currentMonth())
+    ui.toast(!bill ? `Đã thêm “${n}”` : later ? `Đã lưu. Từ ${lower(later.from)}: ${formatVND(later.amount)}` : 'Đã lưu khoản cố định')
   }
 
   async function onDelete() {
@@ -673,6 +694,7 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
           <AmountInput id="bill-amount" value={amount} onChange={setAmount} size="md" />
           <p className="hint">Khoản thay đổi theo tháng (điện, nước…) thì nhập số ước tính — khi bấm “Đã trả” sửa lại số thực tế.</p>
         </div>
+        {bill && <AmountFrom id="bill-amount-from" item={bill} amount={amount} value={amountFromShown} onChange={setAmountFrom} start={startMonth} />}
 
         <div className="row-2">
           <div className="field">

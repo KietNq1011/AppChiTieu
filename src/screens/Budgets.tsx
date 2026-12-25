@@ -1,11 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BillRow, BillSheets, type BillSheetState } from '../components/Bills'
+import { ALL_MONTHS, AmountFrom } from '../components/AmountFrom'
 import { AmountInput, EmptyState, MonthPicker, Segmented, TopBar } from '../components/Controls'
 import { Icon, StatusIcon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
 import { CategoryTile } from '../components/Tile'
 import { db, type Budget, type Category } from '../db'
 import { useBills, useBillTransactions, useBudgets, useLookup, useToday, useTransactionsBetween } from '../hooks'
+import { amountAt, changeAmount, nextAmount } from '../lib/amounts'
 import { fixedSummary, monthBills } from '../lib/bills'
 import { budgetLevel, budgetMonth, carryLoadFrom, inMonth, totalsByCategory, type BudgetLevel } from '../lib/finance'
 import { currentMonth, formatVND, monthLabel, shiftMonth } from '../lib/format'
@@ -76,7 +78,7 @@ function CarryLine({ budget, carryIn, month }: { budget: Budget; carryIn: number
   const started = !!budget.carryFrom && month > budget.carryFrom
   return (
     <span className="carry-line">
-      ↻ Hạn mức {formatVND(budget.amount)}
+      ↻ Hạn mức {formatVND(amountAt(budget, month))}
       {!started
         ? ' · bắt đầu kết chuyển từ tháng này'
         : carryIn > 0
@@ -84,6 +86,17 @@ function CarryLine({ budget, carryIn, month }: { budget: Budget; carryIn: number
           : carryIn < 0
             ? ` − vượt tháng trước ${formatVND(-carryIn)}`
             : ' · số dư đầu kỳ 0 ₫'}
+    </span>
+  )
+}
+
+/** "Từ tháng 1/2027: 4.000.000 ₫" — đã đặt hạn mức mới cho tháng sau */
+function NextLine({ budget, month }: { budget: Budget; month: string }) {
+  const next = month >= currentMonth() ? nextAmount(budget, month) : null
+  if (!next) return null
+  return (
+    <span className="carry-line">
+      Từ {monthLabel(next.from).toLowerCase()}: hạn mức {formatVND(next.amount)}
     </span>
   )
 }
@@ -163,6 +176,7 @@ function Limits({ month }: { month: string }) {
                       <BudgetFoot spent={spent} limit={limit} level={level} />
                     </span>
                     <CarryLine budget={budget} carryIn={carryIn} month={month} />
+                    <NextLine budget={budget} month={month} />
                   </span>
                 </button>
               </li>
@@ -295,7 +309,7 @@ function FixedBills({ month }: { month: string }) {
                       <span className="muted"> · {!b.active ? 'Tạm dừng' : `Từ ${monthLabel(b.startMonth).toLowerCase()}`}</span>
                     </span>
                   </span>
-                  <span className="muted tabnum">{formatVND(b.amount)}</span>
+                  <span className="muted tabnum">{formatVND(amountAt(b, month > b.startMonth ? month : b.startMonth))}</span>
                 </button>
               </li>
             ))}
@@ -313,6 +327,8 @@ function FixedBills({ month }: { month: string }) {
 
 function BudgetForm({ category, budget, onClose }: { category: Category; budget?: Budget; onClose: () => void }) {
   const [amount, setAmount] = useState(budget?.amount ?? 0)
+  // Đổi hạn mức: áp dụng từ tháng nào (tháng trước đó giữ hạn mức cũ)
+  const [amountFrom, setAmountFrom] = useState(currentMonth)
   const [carryOver, setCarryOver] = useState(budget?.carryOver ?? false)
   // Mặc định: tính từ tháng trước -> phần dư/vượt tháng trước thành số dư đầu kỳ tháng này
   const [carryFrom, setCarryFrom] = useState(budget?.carryFrom ?? shiftMonth(currentMonth(), -1))
@@ -322,7 +338,12 @@ function BudgetForm({ category, budget, onClose }: { category: Category; budget?
     e.preventDefault()
     if (amount <= 0) return setError('Nhập hạn mức lớn hơn 0')
     if (carryOver && !MONTH_RE.test(carryFrom)) return setError('Chọn tháng bắt đầu kết chuyển')
-    await db.budgets.put({ categoryId: category.id, uid: category.uid, amount, ...(carryOver ? { carryOver: true, carryFrom } : {}) })
+    const limit = !budget
+      ? { amount }
+      : amount === budget.amount
+        ? { amount, ...(budget.pastAmounts ? { pastAmounts: budget.pastAmounts } : {}) }
+        : changeAmount(budget, amount, amountFrom === ALL_MONTHS ? undefined : amountFrom)
+    await db.budgets.put({ categoryId: category.id, uid: category.uid, ...limit, ...(carryOver ? { carryOver: true, carryFrom } : {}) })
     onClose()
   }
 
@@ -337,8 +358,9 @@ function BudgetForm({ category, budget, onClose }: { category: Category; budget?
         <div className="field">
           <label htmlFor="budget-amount">Hạn mức chi mỗi tháng</label>
           <AmountInput id="budget-amount" value={amount} onChange={setAmount} autoFocus />
-          <p className="hint">Áp dụng cho mọi tháng. Cảnh báo khi dùng từ 80% và khi vượt hạn mức.</p>
+          <p className="hint">Cảnh báo khi dùng từ 80% và khi vượt hạn mức.</p>
         </div>
+        {budget && <AmountFrom id="budget-amount-from" item={budget} amount={amount} value={amountFrom} onChange={setAmountFrom} />}
         <label className="check-row">
           <input type="checkbox" checked={carryOver} onChange={(e) => setCarryOver(e.target.checked)} />
           Kết chuyển sang tháng sau

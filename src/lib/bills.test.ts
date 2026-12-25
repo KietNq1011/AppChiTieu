@@ -17,6 +17,7 @@ import {
   spendableChained,
   spendableStatuses,
   todayBudget,
+  todayText,
 } from './bills'
 
 const bill = (p: Partial<Bill> & Pick<Bill, 'id'>): Bill => ({
@@ -115,7 +116,6 @@ describe('tổng hợp tháng', () => {
     const s = spendable(monthTxs, monthBills(bills, '2026-12', monthTxs, today), '2026-12', today)
     expect(s).toMatchObject({ income: 20_000_000, fixedPaid: 5_000_000, fixedDue: 500_000, flexible: 3_000_000, left: 11_500_000 })
     expect(s.daysRemaining).toBe(9) // 23..31
-    expect(s.perDay).toBe(Math.floor(11_500_000 / 9))
     expect(spendable(monthTxs, [], '2026-11', today).daysRemaining).toBeUndefined()
   })
 
@@ -142,6 +142,14 @@ describe('tổng hợp tháng', () => {
     const spent = [income, tx({ kind: 'expense', amount: 300_000, date: '2026-12-10' })]
     expect(todayBudget(spendable(spent, [], '2026-12', '2026-12-20'), spent, '2026-12-20')).toMatchObject({ allowance: 0, left: 0, nextPerDay: 0 })
     expect(todayBudget(spendable(spent, [], '2026-12', '2027-01-05'), spent, '2027-01-05')).toBeNull()
+  })
+
+  it('chữ "hôm nay": làm tròn xuống nghìn; tiêu quá thì kèm mức từ mai', () => {
+    expect(todayText({ allowance: 1_174_750, spentToday: 124_000, left: 1_050_750, nextPerDay: 1_192_571 })).toEqual({ label: 'Hôm nay còn tiêu được', value: 1_050_000 })
+    const over = todayText({ allowance: 100_000, spentToday: 190_000, left: -90_000, nextPerDay: 90_900 })
+    expect(over).toMatchObject({ label: 'Hôm nay đã tiêu quá', value: 90_000 })
+    expect(over.next).toMatch(/^Từ mai còn khoảng 90\.000\s₫ mỗi ngày$/)
+    expect(todayText({ allowance: 0, spentToday: 5, left: -5 }).next).toBeUndefined()
   })
 
   it('còn tiêu được tháng hiện tại trừ cả khoản quá hạn tháng trước chưa trả', () => {

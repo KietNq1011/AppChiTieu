@@ -47,7 +47,7 @@ describe('parseBackup', () => {
 
   it('bản v1 (chưa có Đi chung) -> danh sách chuyến đi rỗng', () => {
     const b = parseBackup(JSON.stringify(valid))
-    expect(b.version).toBe(4)
+    expect(b.version).toBe(5)
     expect(b.trips).toEqual([])
     expect(b.tripExpenses).toEqual([])
     expect(b.bills).toEqual([])
@@ -121,6 +121,21 @@ describe('parseBackup', () => {
     expect(b.transactions[1].billId).toBeUndefined()
     expect(() => parseBackup(JSON.stringify({ ...v3, bills: [{ ...bill, dueDay: 32 }] }))).toThrow('Chi phí cố định #1')
     expect(() => parseBackup(JSON.stringify({ ...v3, bills: undefined }))).toThrow('bills')
+  })
+
+  it('số tiền cũ (pastAmounts): xếp theo tháng, bỏ mục hỏng; không có thì không thêm trường', () => {
+    const good = [{ until: '2026-11', amount: 900 }, { until: '2026-05', amount: 800.4 }]
+    const read = (pastAmounts: unknown) => parseBackup(JSON.stringify({ ...valid, budgets: [{ categoryId: 1, amount: 1000, pastAmounts }] })).budgets[0]
+    expect(read([...good, { until: '2026-13', amount: 1 }, { until: '2026-06', amount: -1 }, { until: '2026-07' }, 'x']).pastAmounts).toEqual([
+      { until: '2026-05', amount: 800 },
+      { until: '2026-11', amount: 900 },
+    ])
+    for (const bad of [undefined, [], 'x', [{ until: 1 }]]) expect('pastAmounts' in read(bad)).toBe(false)
+  })
+
+  it('file do bản app mới hơn tạo -> báo cập nhật app', () => {
+    expect(() => parseBackup(JSON.stringify({ ...valid, version: 6 }))).toThrow('cập nhật app')
+    expect(() => parseBackup(JSON.stringify({ ...valid, version: 'x' }))).toThrow('không hỗ trợ')
   })
 
   it('cài đặt kết chuyển "Còn tiêu được" (prefs): tùy chọn, chỉ nhận khóa/giá trị hợp lệ', () => {

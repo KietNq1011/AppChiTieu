@@ -5,7 +5,7 @@ import { StatusIcon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
 import { db, PREF_SPEND_CARRY, type Bill, type CategoryKind, type Transaction } from '../db'
 import { useBillsOrEmpty, useBillTransactions, useLookup, useSpendableCarryFrom, useToday, useTransactionsBetween } from '../hooks'
-import { splitFixedFlexible, spendable, spendableCarryIn, spendableChained, spendableStatuses } from '../lib/bills'
+import { splitFixedFlexible, spendable, spendableCarryIn, spendableChained, spendableStatuses, todayBudget, todayText, type TodayBudget } from '../lib/bills'
 import { carryLoadFrom, inMonth, monthlySeries, totalsByCategory } from '../lib/finance'
 import { currentMonth, formatSignedVND, formatVND, monthLabel, MONTH_RE, shiftMonth } from '../lib/format'
 import { StatsTabs } from './Group'
@@ -116,6 +116,8 @@ function FixedFlexCards({
   const { fixed, flexible } = useMemo(() => splitFixedFlexible(monthTxs), [monthTxs])
   const carryIn = useMemo(() => spendableCarryIn(carryFrom, month, txs, bills, billTxs, today), [carryFrom, month, txs, bills, billTxs, today])
   const left = useMemo(() => spendable(monthTxs, statuses, month, today, carryIn), [monthTxs, statuses, month, today, carryIn])
+  // Cùng số với thẻ đầu trang Tổng quan; null = không phải tháng hiện tại
+  const day = useMemo(() => todayBudget(left, monthTxs, today), [left, monthTxs, today])
 
   if (!bills.length && fixed === 0)
     return (
@@ -223,18 +225,24 @@ function FixedFlexCards({
           <p className="status-line">
             <StatusIcon level="over" /> Chi đã vượt thu nhập tháng{chained ? ' + số dư đầu kỳ' : ''} {formatVND(-left.left)}
           </p>
-        ) : left.income === 0 ? (
+        ) : left.income === 0 && left.carryIn <= 0 ? (
           <p className="hint">Chưa ghi khoản thu nào trong tháng.</p>
         ) : (
-          left.perDay != null && (
-            <p className="hint">
-              ≈ <strong className="tabnum">{formatVND(left.perDay)}</strong>/ngày cho {left.daysRemaining} ngày còn lại của tháng.
-            </p>
-          )
+          day && <TodayLine day={day} daysRemaining={left.daysRemaining} />
         )}
       </section>
       {editCarry && <SpendCarrySheet carryFrom={carryFrom} onClose={() => setEditCarry(false)} />}
     </>
+  )
+}
+
+function TodayLine({ day, daysRemaining }: { day: TodayBudget; daysRemaining?: number }) {
+  const { label, value, next } = todayText(day)
+  return (
+    <p className="hint">
+      {label} <strong className="tabnum">{formatVND(value)}</strong>
+      {day.spentToday > 0 && day.left >= 0 && ` (đã tiêu ${formatVND(day.spentToday)})`}. {next ? `${next}.` : `Tháng còn ${daysRemaining} ngày.`}
+    </p>
   )
 }
 

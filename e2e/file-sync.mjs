@@ -126,7 +126,7 @@ try {
 
   // A gửi -> B nhận & gộp
   const fileA = await send(A)
-  check('Gửi dữ liệu: tạo file JSON v4', !!fileA && JSON.parse(fileA).version === 4, String(fileA).slice(0, 100))
+  check('Gửi dữ liệu: tạo file JSON v5', !!fileA && JSON.parse(fileA).version === 5, String(fileA).slice(0, 100))
   await A.shot('s01-settings-sync')
   await receive(B, fileA)
   const prevB = await B.ev(`$text('.sheet')`)

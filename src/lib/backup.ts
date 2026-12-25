@@ -10,6 +10,7 @@ import {
   type Tombstone,
   type Bill,
   type Budget,
+  type PastAmount,
   type Pref,
   type Category,
   type Transaction,
@@ -23,12 +24,14 @@ import { mergeSnapshots, type DataSnapshot, type MergeResult } from './sync'
 
 /**
  * v1: cơ bản. v2: + Đi chung. v3: + chi phí cố định (bills), prefs (tùy chọn).
- * v4: + uid/updatedAt mỗi bản ghi và dấu xóa (tombstones) để gộp dữ liệu giữa các máy. Nhập được cả 4.
+ * v4: + uid/updatedAt mỗi bản ghi và dấu xóa (tombstones) để gộp dữ liệu giữa các máy.
+ * v5: + pastAmounts (số tiền cũ của khoản cố định / hạn mức). Tăng số để bản app cũ từ chối file thay vì bỏ mất trường này.
+ * Nhập được cả 5.
  * File thiếu uid (bản cũ) được gán uid suy ra từ id + createdAt (khớp với uid máy cũ tự gán khi nâng cấp).
  */
 export interface BackupFile extends DataSnapshot {
   app: 'so-chi-tieu'
-  version: 4
+  version: 5
   exportedAt: string
 }
 
@@ -54,7 +57,7 @@ export function readSnapshot(): Promise<DataSnapshot> {
 export async function exportBackup(): Promise<BackupFile> {
   return db.transaction('r', allTables(), async () => ({
     app: 'so-chi-tieu' as const,
-    version: 4 as const,
+    version: 5 as const,
     exportedAt: new Date().toISOString(),
     wallets: await db.wallets.toArray(),
     categories: await db.categories.toArray(),
@@ -87,6 +90,15 @@ function carry(o: Record<string, unknown>): { carryOver?: true; carryFrom?: stri
   return o.carryOver === true && isStr(o.carryFrom) && MONTH_RE.test(o.carryFrom) ? { carryOver: true, carryFrom: o.carryFrom } : {}
 }
 
+/** Các số tiền cũ (tùy chọn): bỏ mục hỏng, xếp tăng dần theo tháng, mỗi tháng 1 mục */
+function past(o: Record<string, unknown>): { pastAmounts?: PastAmount[] } {
+  const byMonth = new Map<string, number>()
+  for (const p of Array.isArray(o.pastAmounts) ? o.pastAmounts.filter(isObj) : [])
+    if (isStr(p.until) && MONTH_RE.test(p.until) && isNum(p.amount) && p.amount >= 0) byMonth.set(p.until, Math.round(p.amount))
+  const pastAmounts = [...byMonth].map(([until, amount]) => ({ until, amount })).sort((a, b) => (a.until < b.until ? -1 : 1))
+  return pastAmounts.length ? { pastAmounts } : {}
+}
+
 /** uid + updatedAt của bản ghi (file cũ không có -> uid suy ra từ id/createdAt, updatedAt = 0) */
 function meta(table: EntityTableName, o: Record<string, unknown>, tripCreatedAt?: Map<number, unknown>): { uid: string; updatedAt: number } {
   return {
@@ -109,8 +121,9 @@ export function parseBackup(text: string): BackupFile {
     fail('File không phải JSON hợp lệ')
   }
   if (!isObj(raw) || raw.app !== 'so-chi-tieu') fail('File không phải bản sao lưu của Sổ Chi Tiêu')
-  if (raw.version !== 1 && raw.version !== 2 && raw.version !== 3 && raw.version !== 4) fail(`Phiên bản sao lưu không hỗ trợ: ${String(raw.version)}`)
   const version = raw.version
+  if (isNum(version) && version > 5) fail('File này do bản app mới hơn tạo. Hãy cập nhật app trên máy này rồi thử lại')
+  if (version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== 5) fail(`Phiên bản sao lưu không hỗ trợ: ${String(version)}`)
   const tripList = (key: string) => (version < 2 ? [] : list(raw as Record<string, unknown>, key))
   const billList = (key: string) => (version < 3 ? [] : list(raw as Record<string, unknown>, key))
 
@@ -160,7 +173,7 @@ export function parseBackup(text: string): BackupFile {
   const catUid = new Map(categories.map((c) => [c.id, c.uid]))
   const budgets = list(raw, 'budgets').map((b, i): Budget => {
     if (!isNum(b.categoryId) || !isNum(b.amount) || b.amount < 0) fail(`Ngân sách #${i + 1} không hợp lệ`)
-    return { categoryId: b.categoryId, amount: Math.round(b.amount), ...carry(b), uid: catUid.get(b.categoryId), updatedAt: isNum(b.updatedAt) ? b.updatedAt : 0 }
+    return { categoryId: b.categoryId, amount: Math.round(b.amount), ...past(b), ...carry(b), uid: catUid.get(b.categoryId), updatedAt: isNum(b.updatedAt) ? b.updatedAt : 0 }
   })
 
   const trips = tripList('trips').map((t, i): Trip => {
@@ -228,6 +241,7 @@ export function parseBackup(text: string): BackupFile {
       startMonth: b.startMonth as string,
       active: b.active !== false,
       skippedMonths: skipped,
+      ...past(b),
       ...carry(b),
       createdAt: isNum(b.createdAt) ? b.createdAt : Date.now(),
       ...meta('bills', b),
@@ -246,7 +260,7 @@ export function parseBackup(text: string): BackupFile {
 
   return {
     app: 'so-chi-tieu',
-    version: 4,
+    version: 5,
     exportedAt: isStr(raw.exportedAt) ? raw.exportedAt : '',
     wallets,
     categories,

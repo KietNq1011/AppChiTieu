@@ -1,4 +1,5 @@
 import type { Budget, CategoryKind, Transaction, Wallet } from '../db'
+import { amountAt } from './amounts'
 import { monthOf, shiftMonth } from './format'
 
 export interface Totals {
@@ -89,7 +90,7 @@ export function budgetLevel(spent: number, limit: number): BudgetLevel {
 
 /**
  * Số dư đầu kỳ của hạn mức có bật kết chuyển: cộng dồn (hạn mức − đã chi) của các tháng
- * từ `carryFrom` đến hết tháng trước `month`. Dương = còn dư, âm = tiêu vượt. Không bật = 0.
+ * từ `carryFrom` đến hết tháng trước `month`, mỗi tháng theo hạn mức của tháng đó. Dương = còn dư, âm = tiêu vượt. Không bật = 0.
  */
 export function budgetCarryIn(budget: Budget, month: string, txs: Transaction[]): number {
   const from = budget.carryFrom
@@ -101,7 +102,7 @@ export function budgetCarryIn(budget: Budget, month: string, txs: Transaction[])
     if (m >= from && m < month) spent.set(m, (spent.get(m) ?? 0) + t.amount)
   }
   let balance = 0
-  for (let m = from; m < month; m = shiftMonth(m, 1)) balance += budget.amount - (spent.get(m) ?? 0)
+  for (let m = from; m < month; m = shiftMonth(m, 1)) balance += amountAt(budget, m) - (spent.get(m) ?? 0)
   return balance
 }
 
@@ -115,7 +116,7 @@ export interface BudgetMonth {
 
 export function budgetMonth(budget: Budget, month: string, txs: Transaction[]): BudgetMonth {
   const carryIn = budgetCarryIn(budget, month, txs)
-  const available = budget.amount + carryIn
+  const available = amountAt(budget, month) + carryIn
   let spent = 0
   for (const t of txs) if (t.kind === 'expense' && t.categoryId === budget.categoryId && monthOf(t.date) === month) spent += t.amount
   return { carryIn, available, spent, level: budgetLevel(spent, available) }

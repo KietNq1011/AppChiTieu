@@ -38,7 +38,7 @@ export const META_TAB = '_meta'
  * Phiên bản dữ liệu ghi trên Sheet. TĂNG khi thêm/bớt/đổi nghĩa bất kỳ trường nào: bản app cũ bỏ các trường nó không biết,
  * nên gặp số lớn hơn thì nó phải ngừng đồng bộ thay vì ghi đè làm mất dữ liệu (test "2 máy chạy 2 phiên bản app").
  */
-export const SHEET_FORMAT = 1
+export const SHEET_FORMAT = 2
 
 export const TABS: TabDef[] = [
   {
@@ -175,13 +175,13 @@ export class SheetDataError extends Error {}
 export class SheetVersionError extends Error {}
 
 /**
- * Nội dung các tab -> object dạng file sao lưu v4 (chưa kiểm tra; đưa qua parseBackup để kiểm tra).
+ * Nội dung các tab -> object dạng file sao lưu v5 (chưa kiểm tra; đưa qua parseBackup để kiểm tra).
  * null = Sheet chưa có dữ liệu (mới tạo).
  */
 export function tabsToBackup(values: Map<string, unknown[][]>): Record<string, unknown> | null {
   if (metaNumber(values, 'format') > SHEET_FORMAT)
     throw new SheetVersionError('Dữ liệu trên Sheet do bản app mới hơn ghi. Đóng hẳn app rồi mở lại để cập nhật, sau đó đồng bộ lại')
-  const out: Record<string, unknown> = { app: 'so-chi-tieu', version: 4, exportedAt: '' }
+  const out: Record<string, unknown> = { app: 'so-chi-tieu', version: 5, exportedAt: '' }
   let found = false
   for (const def of TABS) {
     const rows = values.get(def.title) ?? []
