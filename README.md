@@ -18,6 +18,7 @@ Giao diện mặc định là **Sáng**. Nút 🌙/☀️ ở góc trên màn T�
 ## Ghi nhanh và khớp số dư
 
 - **Gõ tắt số tiền** (bàn phím có chữ): `50k`, `1,5tr`, `1tr5`, `2tỷ`. App hiện ngay số đã hiểu; gõ kiểu chưa rõ (VD `1,5` không có đơn vị) thì báo và không cho lưu, không đoán.
+- **Ghi lại khoản cũ:** chạm vào giao dịch → **Ghi lại** → form mới điền sẵn số tiền, danh mục, ví, ghi chú, ngày = hôm nay → **Lưu**. Khoản cũ giữ nguyên. Khoản trả chi phí cố định không có nút này (dùng **Đã trả**).
 - **Lưu xong có thông báo**, ghi rõ ngày nếu không phải hôm nay. Ghi vào tháng khác tháng đang xem thì có nút **Xem**.
 - **Đang nhập dở** mà chạm ra ngoài, bấm X, Esc hoặc Quay lại → app hỏi trước khi bỏ.
 - **Khớp số dư ví:** chạm vào ví → sửa **Số dư hiện tại** thành số tiền thật. Chọn cách xử lý phần lệch:

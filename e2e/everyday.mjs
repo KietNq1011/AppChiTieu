@@ -190,6 +190,52 @@ try {
   await step(`document.querySelector('[aria-label="Tìm và lọc theo ví"]').click()`); await type('input[type=search]', 'an uong')
   check('Rộng 320px: màn tìm kiếm không tràn ngang', (await ev(`document.documentElement.scrollWidth - innerWidth`)) <= 0)
   await shot('e06-tim-320')
+
+  // 7. Ghi lại khoản cũ. Khoản cố định và danh mục đã ẩn là 2 trường hợp riêng
+  await seed(`${TX} S('bills').put({ id: 1, name: 'Tiền nhà', amount: 4500000, categoryId: 5, walletId: 1, dueDay: 5, startMonth: '2026-12', active: true, skippedMonths: [], createdAt: 1, uid: uid(), ...m });
+    T('2026-12-05', 'expense', 4500000, 5, 1, 'Trả tiền nhà', { billId: 1, billMonth: '2026-12' }); T('2026-12-19', 'transfer', 700000, undefined, 1, 'Trả bớt nợ thẻ', { toWalletId: 2 }); T('2026-12-18', 'expense', 88000, 8, 1, 'Mua sách');
+    S('categories').get(8).onsuccess = (e) => S('categories').put({ ...e.target.result, archived: true })`)
+  const open = (t) => step(`[...document.querySelectorAll('main .tx-row')].find(r => r.textContent.includes('${t}')).click()`, 450)
+  const repeat = () => step(`$btn('Ghi lại').click()`, 450)
+  const form = () => ev(`({ ten: $text('.sheet h2'), tien: document.querySelector('#tx-amount').value, ghi: document.querySelector('#tx-note').value, dm: $text('.sheet [aria-checked=true]'), vi: document.querySelector('#tx-wallet').value, ngay: document.querySelector('#tx-date').value, goiY: $text('.copy-hint') })`)
+  const same = (t, skip) => { const pick = ({ kind, amount, categoryId, walletId, toWalletId, note }) => JSON.stringify([kind, amount, categoryId, walletId, toWalletId, note]); return pick(t) === pick(skip) }
+  const old = (await all('transactions')).find((t) => t.note === 'Cà phê với khách'), n0 = (await all('transactions')).length
+  dialogs.length = 0
+  await open('Cà phê với khách')
+  const bar = await ev(`(() => { const b = [...document.querySelectorAll('.sheet .form-actions button')].map(b => b.getBoundingClientRect()); return { cao: Math.min(...b.map(r => r.height)), motDong: new Set(b.map(r => r.top)).size === 1, vua: b.every(r => r.left >= 0 && r.right <= innerWidth), so: b.length } })()`)
+  check('Rộng 320px: Xóa, Ghi lại, Lưu nằm trên 1 dòng, cao ≥ 44px', bar.so === 3 && bar.motDong && bar.vua && bar.cao >= 44, JSON.stringify(bar))
+  await shot('e07-nut-ghi-lai-320'); await size(390); await repeat()
+  const f1 = await form()
+  check('Ghi lại: form mới điền sẵn, ngày hôm nay, nói rõ chép từ ngày nào', f1.ten === 'Ghi lại giao dịch' && f1.tien === '35.000' && f1.ghi === 'Cà phê với khách' && f1.dm.includes('Ăn uống') && f1.vi === '1' && f1.ngay === '2026-12-24' && f1.goiY.startsWith('Chép từ khoản ngày 20/12.'), JSON.stringify(f1))
+  await shot('e08-ghi-lai'); await save()
+  let list = await all('transactions'), last = list.at(-1)
+  check('Lưu: thêm 1 khoản hôm nay giống khoản cũ, uid riêng; khoản cũ giữ nguyên', list.length === n0 + 1 && same(last, old) && last.date === '2026-12-24' && last.uid !== old.uid && JSON.stringify(list.find((t) => t.id === old.id)) === JSON.stringify(old), JSON.stringify(last))
+  check('Có báo đã ghi, không hỏi gì thêm', (await toast()).startsWith('Đã ghi chi 35.000 ₫') && !dialogs.length, await toast())
+  await open('Phở bò'); await repeat(); await backdrop()
+  check('Ghi lại rồi đổi ý: đóng luôn, không hỏi, không thêm khoản nào', !(await sheet()) && !dialogs.length && (await all('transactions')).length === n0 + 1, String(dialogs.length))
+  await open('Phở bò'); await keys('#tx-amount', '55k'); await repeat()
+  check('Sửa số tiền rồi bấm Ghi lại: khoản mới lấy số vừa sửa', (await form()).tien === '55.000', JSON.stringify(await form())); await save()
+  list = await all('transactions')
+  check('… và khoản cũ vẫn là 45.000', list.length === n0 + 2 && list.at(-1).amount === 55000 && list.find((t) => t.note === 'Phở bò').amount === 45000 && !dialogs.length, JSON.stringify(list.at(-1)))
+  await open('Trả bớt nợ thẻ'); await repeat(); await save()
+  last = (await all('transactions')).at(-1)
+  check('Ghi lại khoản chuyển ví: đủ ví đi, ví đến', last.kind === 'transfer' && last.walletId === 1 && last.toWalletId === 2 && last.amount === 700000 && last.date === '2026-12-24' && last.categoryId === undefined, JSON.stringify(last))
+  await open('Mua sách'); await repeat(); const n1 = (await all('transactions')).length; await save()
+  check('Danh mục cũ đã ẩn: để trống và yêu cầu chọn lại', (await ev(`$text('.sheet .form-error')`)) === 'Chọn danh mục' && (await all('transactions')).length === n1, await ev(`$text('.sheet .form-error')`))
+  await cat('Giải trí'); await save(); check('Chọn danh mục khác thì lưu được', (await all('transactions')).at(-1).categoryId === 6)
+  await open('Trả tiền nhà')
+  check('Khoản trả chi phí cố định: không có nút Ghi lại', await ev(`![...document.querySelectorAll('.sheet button')].some(b => b.textContent.trim() === 'Ghi lại') && $text('.sheet').includes('Trả chi phí cố định')`))
+  await step(`document.querySelector('.sheet-header .icon-btn').click()`)
+  // Khoản tháng trước, mở từ bảng danh mục ở Thống kê
+  await step(`document.querySelector('main [aria-label="Tháng trước"]').click()`); await open('Giày chạy bộ'); await repeat(); await save()
+  check('Ghi lại khoản tháng trước: báo có nút Xem để mở tháng này', (await toast()) === 'Đã ghi chi 900.000 ₫ Xem', await toast())
+  await step(`location.hash = '#/thong-ke'`); await step(`[...document.querySelectorAll('main .rank-btn')].find(b => b.textContent.includes('Mua sắm')).click()`, 450)
+  await step(`[...document.querySelectorAll('.sheet .tx-row')].find(r => r.textContent.includes('Giày')).click()`, 450)
+  await step(`[...document.querySelectorAll('.sheet button')].find(b => b.textContent.trim() === 'Ghi lại').click()`, 450)
+  check('Mở từ bảng danh mục: vẫn đúng 2 lớp bảng, form trên cùng là Ghi lại', (await ev(`[...document.querySelectorAll('.sheet h2')].map(h => h.innerText).join('|')`)).endsWith('|Ghi lại giao dịch') && (await ev(`document.querySelectorAll('.sheet').length`)) === 2, await ev(`[...document.querySelectorAll('.sheet h2')].map(h => h.innerText).join('|')`))
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(300)
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(300)
+  check('Đóng 2 lớp: trang cuộn lại được', !(await sheet()) && (await ev(`document.body.style.overflow`)) === '')
 } catch (err) {
   results.push('ERROR  ' + err.message)
 } finally {

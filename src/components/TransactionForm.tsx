@@ -19,6 +19,13 @@ const KIND_OPTIONS: { value: TxKind; label: string }[] = [
   { value: 'transfer', label: 'Chuyển ví' },
 ]
 
+/** "hôm nay" | "ngày 20/11" | "ngày 24/12/2025" */
+function dayText(iso: string): string {
+  const today = todayISO()
+  if (iso === today) return 'hôm nay'
+  return `ngày ${shortDate(iso)}${iso.slice(0, 4) === today.slice(0, 4) ? '' : `/${iso.slice(0, 4)}`}`
+}
+
 const SAVED: Record<TxKind, string> = { expense: 'Đã ghi chi', income: 'Đã ghi thu', transfer: 'Đã chuyển' }
 
 interface Props {
@@ -112,13 +119,28 @@ export function TransactionForm({ draft, onClose, month, onViewMonth }: Props) {
 
   /** Báo đã lưu, ghi rõ ngày nếu không phải hôm nay, kèm cảnh báo hạn mức nếu có */
   async function toastSaved() {
-    const today = todayISO()
-    const year = date.slice(0, 4) === today.slice(0, 4) ? '' : `/${date.slice(0, 4)}`
-    const day = date === today ? '' : ` ngày ${shortDate(date)}${year}`
+    const day = date === todayISO() ? '' : ` ${dayText(date)}`
     const saved = isEdit ? 'Đã lưu thay đổi' : `${SAVED[kind]} ${formatVND(amount)}${day}`
     const alert = kind === 'expense' && categoryId != null ? await budgetAlert(categoryId, date, categoryById.get(categoryId)?.name ?? 'Danh mục') : null
     const txMonth = monthOf(date)
     ui.toast(alert ? `${saved}\n${alert}` : saved, txMonth === month ? {} : { action: { label: 'Xem', run: () => onViewMonth(txMonth) } })
+  }
+
+  /**
+   * Mở form thêm mới điền sẵn theo khoản này (kể cả chỗ vừa sửa), ngày = hôm nay. Khoản cũ giữ nguyên.
+   * Ví / danh mục đã ẩn thì để trống cho chọn lại.
+   */
+  function onRepeat() {
+    const usableWallet = (id?: number) => (wallets.some((w) => w.id === id && !w.archived) ? id : undefined)
+    ui.openTx({
+      kind,
+      amount,
+      note,
+      categoryId: categories.some((c) => c.id === categoryId && !c.archived) ? categoryId : undefined,
+      walletId: usableWallet(walletId),
+      toWalletId: kind === 'transfer' ? usableWallet(toWalletId) : undefined,
+      copiedFrom: draft.date,
+    })
   }
 
   /** Giữ khoản chi, chỉ bỏ liên kết với khoản cố định */
@@ -140,8 +162,9 @@ export function TransactionForm({ draft, onClose, month, onViewMonth }: Props) {
   const activeWalletCount = wallets.filter((w) => !w.archived).length
 
   return (
-    <Sheet title={isEdit ? 'Sửa giao dịch' : 'Thêm giao dịch'} onClose={onClose} dirty={dirty}>
+    <Sheet title={isEdit ? 'Sửa giao dịch' : draft.copiedFrom ? 'Ghi lại giao dịch' : 'Thêm giao dịch'} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
+        {draft.copiedFrom && <p className="hint copy-hint">Chép từ khoản {dayText(draft.copiedFrom)}. Sửa nếu cần rồi bấm Lưu.</p>}
         {isBillPayment ? (
           <p className="notice-note">
             🗓️ Trả chi phí cố định: <strong>{bill?.name ?? '(khoản đã xóa)'}</strong> · {monthLabel(draft.billMonth ?? '')}
@@ -160,7 +183,7 @@ export function TransactionForm({ draft, onClose, month, onViewMonth }: Props) {
 
         <div className="field" style={{ marginTop: 16 }}>
           <label htmlFor="tx-amount">Số tiền</label>
-          <AmountInput id="tx-amount" value={amount} onChange={setAmount} autoFocus={!isEdit} />
+          <AmountInput id="tx-amount" value={amount} onChange={setAmount} autoFocus={!isEdit && !amount} />
           <div className="chips" aria-label="Cộng nhanh">
             {QUICK_AMOUNTS.map((v) => (
               <button key={v} type="button" className="chip" onClick={() => setAmount((a) => a + v)}>
@@ -251,6 +274,12 @@ export function TransactionForm({ draft, onClose, month, onViewMonth }: Props) {
           {isEdit && (
             <button type="button" className="btn btn-danger" onClick={onDelete}>
               Xóa
+            </button>
+          )}
+          {/* Khoản cố định đã có nút "Đã trả" cho tháng sau */}
+          {isEdit && !isBillPayment && (
+            <button type="button" className="btn btn-secondary" onClick={onRepeat} aria-label="Ghi lại thành khoản mới hôm nay">
+              Ghi lại
             </button>
           )}
           <button type="submit" className="btn btn-primary" disabled={saving}>

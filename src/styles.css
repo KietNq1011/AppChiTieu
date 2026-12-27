@@ -1123,6 +1123,9 @@ input[type='date'].input {
 .form-actions .btn-primary {
   flex: 1;
 }
+.copy-hint {
+  margin-top: 0;
+}
 
 /* ===== Sheet ===== */
 .sheet-backdrop {

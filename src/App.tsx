@@ -177,7 +177,7 @@ export default function App() {
         (txDraft.tripId != null ? (
           <TripTxNotice draft={txDraft} onClose={closeTx} />
         ) : (
-          <TransactionForm draft={txDraft} onClose={closeTx} month={month} onViewMonth={viewMonth} />
+          <TransactionForm key={`tx-${txDraft.id ?? 'new'}`} draft={txDraft} onClose={closeTx} month={month} onViewMonth={viewMonth} />
         ))}
       {toast && <Toast key={toast.id} text={toast.text} action={toast.action} onDone={clearToast} />}
       <SheetSyncNotifier />

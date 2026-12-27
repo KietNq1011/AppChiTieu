@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { Transaction } from './db'
 
-/** Dữ liệu khởi tạo form giao dịch. Có `id` = sửa, không có = thêm mới. */
-export type TxDraft = Partial<Omit<Transaction, 'id'>> & { id?: number }
+/** Dữ liệu khởi tạo form giao dịch. Có `id` = sửa, không có = thêm mới. copiedFrom = ghi lại từ khoản của ngày này. */
+export type TxDraft = Partial<Omit<Transaction, 'id'>> & { id?: number; copiedFrom?: string }
 
 export interface ToastOptions {
   /** Nút trên thông báo (VD "Hoàn tác"); thông báo có nút hiện lâu hơn */
