@@ -1,7 +1,7 @@
 import type { Transaction } from '../db'
 import type { Lookup } from '../hooks'
 import { totals } from '../lib/finance'
-import { dayLabel, formatVND } from '../lib/format'
+import { dayLabel, formatVND, fullDayLabel, todayISO } from '../lib/format'
 import { useUI } from '../ui'
 import { CategoryTile, Tile } from './Tile'
 
@@ -40,6 +40,9 @@ export function TxRow({ tx, lookup, showDate, oneCategory }: { tx: Transaction; 
 
 /** Danh sách nhóm theo ngày; `txs` phải được sắp mới nhất trước. */
 export function TxGroupedList({ txs, lookup, oneCategory }: { txs: Transaction[]; lookup: Lookup; oneCategory?: boolean }) {
+  const thisYear = todayISO().slice(0, 4)
+  /** Ngày của năm khác (có khi tìm kiếm) thì ghi rõ năm */
+  const label = (date: string) => (date.startsWith(thisYear) ? dayLabel(date) : fullDayLabel(date))
   const groups: { date: string; items: Transaction[] }[] = []
   for (const t of txs) {
     const last = groups.at(-1)
@@ -52,9 +55,9 @@ export function TxGroupedList({ txs, lookup, oneCategory }: { txs: Transaction[]
         const t = totals(g.items)
         const net = t.income - t.expense
         return (
-          <section key={g.date} className="day-group" aria-label={dayLabel(g.date)}>
+          <section key={g.date} className="day-group" aria-label={label(g.date)}>
             <header>
-              <span>{dayLabel(g.date)}</span>
+              <span>{label(g.date)}</span>
               {(t.income > 0 || t.expense > 0) && (
                 <span className="tabnum">
                   {net >= 0 ? '+' : '−'}

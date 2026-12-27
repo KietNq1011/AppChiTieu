@@ -3,11 +3,15 @@ import { EmptyState, MonthPicker, Segmented, TopBar } from '../components/Contro
 import { Icon } from '../components/Icon'
 import { TxGroupedList } from '../components/TxList'
 import type { TxKind } from '../db'
-import { useLookup, useMonthTransactions } from '../hooks'
+import { useAllTransactionsWhen, useLookup, useMonthTransactions } from '../hooks'
 import { sortNewestFirst, totals } from '../lib/finance'
 import { formatVND } from '../lib/format'
+import { txMatcher } from '../lib/search'
 
 type KindFilter = 'all' | TxKind
+
+/** Tìm trong mọi tháng có thể ra rất nhiều dòng: chỉ hiện chừng này dòng mới nhất */
+const MAX_FOUND = 200
 
 const KIND_FILTERS: { value: KindFilter; label: string }[] = [
   { value: 'all', label: 'Tất cả' },
@@ -23,6 +27,8 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
   const [walletId, setWalletId] = useState<number | 'all'>('all')
   const [query, setQuery] = useState('')
   const [showFilter, setShowFilter] = useState(false)
+  const match = useMemo(() => txMatcher(query), [query])
+  const allTx = useAllTransactionsWhen(!!match)
 
   /** Đóng = bỏ lọc, để không có bộ lọc nào đang chạy mà không nhìn thấy */
   function toggleFilter() {
@@ -32,19 +38,16 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
   }
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('vi')
     return sortNewestFirst(
-      monthTx.filter((t) => {
+      (match ? (allTx ?? []) : monthTx).filter((t) => {
         if (kind !== 'all' && t.kind !== kind) return false
         if (walletId !== 'all' && t.walletId !== walletId && t.toWalletId !== walletId) return false
-        if (q) {
-          const cat = t.categoryId != null ? lookup.categoryById.get(t.categoryId)?.name : ''
-          if (!`${t.note} ${cat ?? ''}`.toLocaleLowerCase('vi').includes(q)) return false
-        }
-        return true
+        if (!match) return true
+        const cat = t.kind === 'transfer' ? 'Chuyển tiền' : t.categoryId != null ? lookup.categoryById.get(t.categoryId)?.name : ''
+        return match(`${t.note} ${cat ?? ''}`, t.amount)
       }),
     )
-  }, [monthTx, kind, walletId, query, lookup.categoryById])
+  }, [monthTx, allTx, kind, walletId, match, lookup.categoryById])
 
   const { income, expense } = totals(filtered)
 
@@ -59,10 +62,16 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
         }
       />
       <main>
-        <MonthPicker month={month} onChange={setMonth} />
-        <Segmented label="Lọc theo loại" value={kind} options={KIND_FILTERS} onChange={setKind} />
         {showFilter && (
           <div className="row-2 filter-row">
+            <input
+              className="input"
+              type="search"
+              placeholder="Ghi chú, số tiền…"
+              aria-label="Tìm theo ghi chú, danh mục hoặc số tiền, trong mọi tháng"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
             <select
               className="input"
               aria-label="Lọc theo ví"
@@ -76,16 +85,10 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
                 </option>
               ))}
             </select>
-            <input
-              className="input"
-              type="search"
-              placeholder="Tìm ghi chú…"
-              aria-label="Tìm theo ghi chú hoặc danh mục"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
           </div>
         )}
+        {match ? <p className="search-scope">Kết quả trong mọi tháng</p> : <MonthPicker month={month} onChange={setMonth} />}
+        <Segmented label="Lọc theo loại" value={kind} options={KIND_FILTERS} onChange={setKind} />
 
         <p className="summary-line">
           {filtered.length} giao dịch · Thu{' '}
@@ -101,11 +104,12 @@ export function Transactions({ month, setMonth }: { month: string; setMonth: (m:
         </p>
 
         <section className="card">
-          {filtered.length === 0 ? (
-            <EmptyState icon="🔍" title={monthTx.length ? 'Không có giao dịch khớp bộ lọc' : 'Chưa có giao dịch trong tháng'} />
+          {match && !allTx ? null : filtered.length === 0 ? (
+            <EmptyState icon="🔍" title={match || monthTx.length ? 'Không có giao dịch khớp bộ lọc' : 'Chưa có giao dịch trong tháng'} />
           ) : (
-            <TxGroupedList txs={filtered} lookup={lookup} />
+            <TxGroupedList txs={match ? filtered.slice(0, MAX_FOUND) : filtered} lookup={lookup} />
           )}
+          {match && filtered.length > MAX_FOUND && <p className="hint center">Đang hiện {MAX_FOUND} giao dịch mới nhất. Gõ thêm chữ để thu hẹp.</p>}
         </section>
       </main>
     </>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { useLiveQuery } from 'dexie-react-hooks'
 import { EmojiPicker, Segmented, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
-import { Sheet } from '../components/Sheet'
+import { Sheet, useDirty } from '../components/Sheet'
 import { SheetSyncCard } from '../components/SheetSync'
 import { SyncCard } from '../components/SyncCard'
 import { CategoryTile } from '../components/Tile'
@@ -216,6 +216,7 @@ function CategoryForm({ category, kind, onClose }: { category: Category | null; 
   const [name, setName] = useState(category?.name ?? '')
   const [icon, setIcon] = useState(category?.icon ?? icons[0])
   const [archived, setArchived] = useState(category?.archived ?? false)
+  const dirty = useDirty([name, icon, archived])
   const [error, setError] = useState('')
 
   const txCount = useLiveQuery(
@@ -252,7 +253,7 @@ function CategoryForm({ category, kind, onClose }: { category: Category | null; 
   }
 
   return (
-    <Sheet title={category ? 'Sửa danh mục' : `Thêm danh mục ${k === 'expense' ? 'chi' : 'thu'}`} onClose={onClose}>
+    <Sheet title={category ? 'Sửa danh mục' : `Thêm danh mục ${k === 'expense' ? 'chi' : 'thu'}`} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor="c-name">Tên</label>

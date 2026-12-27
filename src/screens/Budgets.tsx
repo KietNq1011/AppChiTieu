@@ -3,7 +3,7 @@ import { BillRow, BillSheets, type BillSheetState } from '../components/Bills'
 import { ALL_MONTHS, AmountFrom } from '../components/AmountFrom'
 import { AmountInput, EmptyState, MonthPicker, MonthSelect, Segmented, TopBar } from '../components/Controls'
 import { Icon, StatusIcon } from '../components/Icon'
-import { Sheet } from '../components/Sheet'
+import { Sheet, useDirty } from '../components/Sheet'
 import { CategoryTile } from '../components/Tile'
 import { db, type Budget, type Category } from '../db'
 import { useBills, useBillTransactions, useBudgets, useLookup, useToday, useTransactionsBetween } from '../hooks'
@@ -332,6 +332,7 @@ function BudgetForm({ category, budget, onClose }: { category: Category; budget?
   const [carryOver, setCarryOver] = useState(budget?.carryOver ?? false)
   // Mặc định: tính từ tháng trước -> phần dư/vượt tháng trước thành số dư đầu kỳ tháng này
   const [carryFrom, setCarryFrom] = useState(budget?.carryFrom ?? shiftMonth(currentMonth(), -1))
+  const dirty = useDirty([amount, carryOver, carryFrom])
   const [error, setError] = useState('')
 
   async function onSubmit(e: FormEvent) {
@@ -353,7 +354,7 @@ function BudgetForm({ category, budget, onClose }: { category: Category; budget?
   }
 
   return (
-    <Sheet title={`Ngân sách: ${category.icon} ${category.name}`} onClose={onClose}>
+    <Sheet title={`Ngân sách: ${category.icon} ${category.name}`} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor="budget-amount">Hạn mức chi mỗi tháng</label>

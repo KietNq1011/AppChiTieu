@@ -556,7 +556,18 @@ main > .segmented {
   margin: 10px 2px 8px;
 }
 .filter-row {
-  margin-top: 8px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  margin: 6px 0 4px; /* chừa chỗ cho viền ô đang chọn dưới thanh tiêu đề */
+}
+/* Thay cho thanh chọn tháng khi đang tìm: cùng chiều cao để danh sách không nhảy */
+.search-scope {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 4px 0 10px;
+  font-size: 14px;
+  color: var(--text-2);
 }
 .tx-list {
   list-style: none;
@@ -988,6 +999,9 @@ input[type='date'].input {
 .amount-md input {
   font-size: 22px;
 }
+.amount-read {
+  margin: 6px 0 0;
+}
 .amount-suffix {
   font-size: 20px;
   color: var(--text-2);
@@ -1179,6 +1193,7 @@ input[type='date'].input {
   background: #191919;
   color: #efefef;
   font-size: 14px;
+  white-space: pre-line; /* dòng 2 = cảnh báo hạn mức */
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
   animation: fade-in 0.2s ease-out;
 }
@@ -1703,4 +1718,19 @@ a.btn {
 .card > p.status-line {
   display: flex;
   margin: 0 0 12px;
+}
+/* Khớp số dư ví: phần lệch + cách xử lý */
+#w-fix {
+  margin: 0 0 14px;
+  border: 1px solid var(--border);
+  background: none;
+}
+#w-fix p {
+  margin: 0 0 8px;
+}
+#w-fix p:last-child {
+  margin: 8px 0 0;
+}
+#w-fix .input {
+  margin-top: 8px;
 }

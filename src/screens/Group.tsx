@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { EmptyState, Segmented, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
-import { Sheet } from '../components/Sheet'
+import { Sheet, useDirty } from '../components/Sheet'
 import { useAllTrips, type TripBundle } from '../hooks'
 import { formatVND, dateRangeLabel } from '../lib/format'
 import { computeTrip, isMemberUsed, myBalance, tripDates, tripTotal } from '../lib/split'
@@ -126,6 +126,7 @@ export function TripForm({ bundle, onClose }: { bundle?: TripBundle; onClose: ()
       : [{ key: newKey(), name: 'Tôi', isMe: true, locked: true }],
   )
   const [newName, setNewName] = useState('')
+  const dirty = useDirty([name, closed, newName, members.map((m) => [m.id, m.name])])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -173,13 +174,14 @@ export function TripForm({ bundle, onClose }: { bundle?: TripBundle; onClose: ()
       `Xóa chuyến “${bundle.trip.name}”?\n\nCác giao dịch tự động của chuyến này trong sổ cá nhân cũng bị xóa.`,
     )
     if (!ok) return
+    setSaving(true)
     await deleteTrip(bundle.trip.id)
     location.hash = '#/di-chung'
     ui.toast('Đã xóa chuyến đi')
   }
 
   return (
-    <Sheet title={isEdit ? 'Sửa chuyến đi' : 'Tạo chuyến đi'} onClose={onClose}>
+    <Sheet title={isEdit ? 'Sửa chuyến đi' : 'Tạo chuyến đi'} onClose={onClose} dirty={dirty && !saving}>
       <form onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor="trip-name">Tên chuyến đi</label>

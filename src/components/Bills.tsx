@@ -23,7 +23,7 @@ import { ALL_MONTHS, AmountFrom } from './AmountFrom'
 import { DateField } from './DateField'
 import { AmountInput, MonthSelect } from './Controls'
 import { StatusIcon } from './Icon'
-import { Sheet } from './Sheet'
+import { Sheet, useDirty } from './Sheet'
 import { CategoryPicker, CategoryTile } from './Tile'
 
 const LAST_WALLET_KEY = 'sct:lastWalletId'
@@ -384,6 +384,7 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
   const [date, setDate] = useState(todayISO)
   const [note, setNote] = useState(`${bill.name} – ${lower(month)}`)
   const [updateDefault, setUpdateDefault] = useState(false)
+  const dirty = useDirty([amount, date, note])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -455,7 +456,7 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
   }
 
   return (
-    <Sheet title={`Trả: ${bill.name}`} onClose={onClose}>
+    <Sheet title={`Trả: ${bill.name}`} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         <p className="muted bill-pay-sub">
           {monthLabel(month)} · hạn {shortDate(status.dueDate)}
@@ -580,6 +581,7 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
   const [carryFrom, setCarryFrom] = useState(bill?.carryFrom ?? '')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const dirty = useDirty(bill ? [name, amount, dueDay, categoryId, walletId, startMonth, paused, carryOver, carryFrom] : [name, amount])
   const prevMonth = shiftMonth(currentMonth(), -1)
   const carryFromShown = carryFrom || (startMonth > prevMonth ? startMonth : prevMonth)
   const today = todayISO()
@@ -664,7 +666,7 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
   }
 
   return (
-    <Sheet title={bill ? 'Sửa chi phí cố định' : 'Thêm chi phí cố định'} onClose={onClose}>
+    <Sheet title={bill ? 'Sửa chi phí cố định' : 'Thêm chi phí cố định'} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor="bill-name">Tên khoản</label>

@@ -3,12 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type TxKind } from '../db'
 import { useLookup } from '../hooks'
 import { budgetAlert } from '../lib/budgetAlert'
-import { formatCompact, monthLabel, todayISO } from '../lib/format'
+import { formatCompact, formatVND, monthLabel, monthOf, shortDate, todayISO } from '../lib/format'
 import { deleteTransactions, toastDeleted } from '../lib/undo'
 import { useUI, type TxDraft } from '../ui'
 import { DateField } from './DateField'
 import { AmountInput, Segmented } from './Controls'
-import { Sheet } from './Sheet'
+import { Sheet, useDirty } from './Sheet'
 import { CategoryPicker } from './Tile'
 
 const LAST_WALLET_KEY = 'sct:lastWalletId'
@@ -19,7 +19,17 @@ const KIND_OPTIONS: { value: TxKind; label: string }[] = [
   { value: 'transfer', label: 'Chuyển ví' },
 ]
 
-export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: () => void }) {
+const SAVED: Record<TxKind, string> = { expense: 'Đã ghi chi', income: 'Đã ghi thu', transfer: 'Đã chuyển' }
+
+interface Props {
+  draft: TxDraft
+  onClose: () => void
+  /** Tháng app đang hiện: ghi vào tháng khác thì thông báo có nút Xem */
+  month: string
+  onViewMonth: (month: string) => void
+}
+
+export function TransactionForm({ draft, onClose, month, onViewMonth }: Props) {
   const ui = useUI()
   const { wallets, categories, categoryById } = useLookup()
   const isEdit = draft.id != null
@@ -36,6 +46,9 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
   const [note, setNote] = useState(draft.note ?? '')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Khoản mới: chỉ tính thứ phải gõ lại. Khoản cũ: mọi thay đổi.
+  const dirty = useDirty(isEdit ? [amount, note, kind, categoryId, walletId, toWalletId, date] : [amount, note])
 
   const walletOptions = wallets.filter((w) => !w.archived || w.id === walletId || w.id === toWalletId)
   const categoryOptions = categories.filter((c) => c.kind === kind && (!c.archived || c.id === categoryId))
@@ -90,16 +103,22 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
       else await db.transactions.add({ ...data, createdAt: Date.now() })
       localStorage.setItem(LAST_WALLET_KEY, String(walletId))
       onClose()
-      if (kind === 'expense' && categoryId != null) await warnBudget(categoryId, date)
+      await toastSaved()
     } catch (err) {
       setError(`Không lưu được: ${err instanceof Error ? err.message : String(err)}`)
       setSaving(false)
     }
   }
 
-  async function warnBudget(catId: number, isoDate: string) {
-    const msg = await budgetAlert(catId, isoDate, categoryById.get(catId)?.name ?? 'Danh mục')
-    if (msg) ui.toast(msg)
+  /** Báo đã lưu, ghi rõ ngày nếu không phải hôm nay, kèm cảnh báo hạn mức nếu có */
+  async function toastSaved() {
+    const today = todayISO()
+    const year = date.slice(0, 4) === today.slice(0, 4) ? '' : `/${date.slice(0, 4)}`
+    const day = date === today ? '' : ` ngày ${shortDate(date)}${year}`
+    const saved = isEdit ? 'Đã lưu thay đổi' : `${SAVED[kind]} ${formatVND(amount)}${day}`
+    const alert = kind === 'expense' && categoryId != null ? await budgetAlert(categoryId, date, categoryById.get(categoryId)?.name ?? 'Danh mục') : null
+    const txMonth = monthOf(date)
+    ui.toast(alert ? `${saved}\n${alert}` : saved, txMonth === month ? {} : { action: { label: 'Xem', run: () => onViewMonth(txMonth) } })
   }
 
   /** Giữ khoản chi, chỉ bỏ liên kết với khoản cố định */
@@ -121,7 +140,7 @@ export function TransactionForm({ draft, onClose }: { draft: TxDraft; onClose: (
   const activeWalletCount = wallets.filter((w) => !w.archived).length
 
   return (
-    <Sheet title={isEdit ? 'Sửa giao dịch' : 'Thêm giao dịch'} onClose={onClose}>
+    <Sheet title={isEdit ? 'Sửa giao dịch' : 'Thêm giao dịch'} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         {isBillPayment ? (
           <p className="notice-note">

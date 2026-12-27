@@ -105,6 +105,10 @@ export default function App() {
     [],
   )
   const closeTx = useCallback(() => setTxDraft(null), [])
+  const viewMonth = useCallback((m: string) => {
+    setMonth(m)
+    location.hash = '#/giao-dich'
+  }, [])
   const clearToast = useCallback(() => setToast((cur) => cur?.next ?? null), [])
 
   useEffect(() => {
@@ -173,7 +177,7 @@ export default function App() {
         (txDraft.tripId != null ? (
           <TripTxNotice draft={txDraft} onClose={closeTx} />
         ) : (
-          <TransactionForm draft={txDraft} onClose={closeTx} />
+          <TransactionForm draft={txDraft} onClose={closeTx} month={month} onViewMonth={viewMonth} />
         ))}
       {toast && <Toast key={toast.id} text={toast.text} action={toast.action} onDone={clearToast} />}
       <SheetSyncNotifier />

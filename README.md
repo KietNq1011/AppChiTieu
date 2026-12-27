@@ -7,13 +7,23 @@ App quản lý thu chi cá nhân cho điện thoại. Chạy offline, dữ liệ
 | Màn hình | Chức năng |
 |---|---|
 | Tổng quan | Tổng số dư các ví, chi phí cố định sắp đến hạn / quá hạn, thu/chi/chênh lệch theo tháng, **còn tiêu được**, cảnh báo ngân sách, giao dịch gần đây |
-| Giao dịch | Danh sách theo ngày, lọc theo loại / ví, tìm theo ghi chú |
+| Giao dịch | Danh sách theo ngày, lọc theo loại / ví. Tìm trong **mọi tháng** theo ghi chú, danh mục hoặc số tiền, không cần gõ dấu (`pho`, `45k`, `pho 45k`) |
 | Thống kê | **Cá nhân:** chi/thu theo danh mục (chạm vào danh mục để xem, sửa giao dịch của nó), cố định vs linh hoạt, còn tiêu được, cột Thu–Chi 6 tháng, xem dạng bảng. **Đi chung:** chia tiền nhóm khi đi chơi (xem bên dưới) |
 | Ngân sách | **Hạn mức:** hạn mức chi mỗi tháng theo danh mục, cảnh báo khi dùng ≥ 80% và khi vượt. **Cố định:** chi phí cố định hằng tháng (xem bên dưới) |
-| Ví | Nhiều ví (tiền mặt, ngân hàng, thẻ, ví điện tử…), số dư từng ví, chuyển tiền giữa ví |
+| Ví | Nhiều ví (tiền mặt, ngân hàng, thẻ, ví điện tử…), số dư từng ví, chuyển tiền giữa ví, khớp số dư với tiền thật |
 | Cài đặt | Giao diện Sáng / Tối / Theo máy, quản lý danh mục, sao lưu / khôi phục JSON, xuất CSV (Excel), cài app |
 
 Giao diện mặc định là **Sáng**. Nút 🌙/☀️ ở góc trên màn Tổng quan để đổi nhanh; lựa chọn được lưu lại trên máy.
+
+## Ghi nhanh và khớp số dư
+
+- **Gõ tắt số tiền** (bàn phím có chữ): `50k`, `1,5tr`, `1tr5`, `2tỷ`. App hiện ngay số đã hiểu; gõ kiểu chưa rõ (VD `1,5` không có đơn vị) thì báo và không cho lưu, không đoán.
+- **Lưu xong có thông báo**, ghi rõ ngày nếu không phải hôm nay. Ghi vào tháng khác tháng đang xem thì có nút **Xem**.
+- **Đang nhập dở** mà chạm ra ngoài, bấm X, Esc hoặc Quay lại → app hỏi trước khi bỏ.
+- **Khớp số dư ví:** chạm vào ví → sửa **Số dư hiện tại** thành số tiền thật. Chọn cách xử lý phần lệch:
+  - *Ghi khoản chi / thu*: thêm giao dịch “Điều chỉnh số dư” hôm nay (tính vào thu chi). Dùng khi quên ghi.
+  - *Chỉ sửa số dư*: sửa số dư ban đầu của ví, không tính vào thu chi. Dùng khi nhập sai lúc tạo ví.
+- Thẻ tín dụng: đánh dấu **Đang nợ** để nhập số dư âm.
 
 ## Đi chung (chia tiền nhóm)
 
@@ -139,10 +149,11 @@ src/
     split.ts            Đi chung: chia đều, ai trả/chịu, cấn trừ, suy ra giao dịch sổ cá nhân (thuần, có test)
     tripStore.ts        Ghi dữ liệu chuyến đi + dựng lại giao dịch tự động (1 transaction)
     bills.ts            Chi phí cố định: hạn, trạng thái, đã trả/còn phải trả, cố định vs linh hoạt, còn tiêu được (thuần, có test)
+    search.ts           So khớp từ khóa: không dấu, nhiều từ, số tiền (thuần, có test)
     undo.ts             Xóa giao dịch có hoàn tác (giữ uid, thắng dấu xóa khi đã đồng bộ)
     budgetAlert.ts      Thông báo chạm/vượt hạn mức sau khi ghi khoản chi
     theme.ts            Giao diện Sáng / Tối / Theo máy
-    format.ts           Định dạng VND, ngày tháng (có test)
+    format.ts           Định dạng VND, đọc số tiền gõ tắt, bỏ dấu, ngày tháng (có test)
     backup.ts           Sao lưu / khôi phục JSON v5 (nhận cả v1–v4; có kiểm tra dữ liệu), xuất CSV (có test)
     sync.ts             Gộp dữ liệu 2 máy: khớp uid, bản mới hơn thắng, dấu xóa, toàn vẹn tham chiếu (thuần, có test)
     sheetFormat.ts      Dữ liệu <-> nội dung các tab Google Sheet (thuần, có test)
@@ -159,7 +170,7 @@ src/
 ```bash
 npm test                          # unit test
 npm run test:e2e                  # chạy app trên Chrome thật (ẩn), khoảng 2 phút
-npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, category, file-sync, google-sheet
+npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, category, everyday, file-sync, google-sheet
 ```
 
 Bài `google-sheet` dùng Google giả chạy trên máy, không gọi Google thật. Chrome ở chỗ khác thì đặt biến `CHROME_PATH`.

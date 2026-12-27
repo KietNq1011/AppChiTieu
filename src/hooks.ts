@@ -67,6 +67,9 @@ export function useTransactionsBetween(fromMonth: string, toMonth: string) {
   )
 }
 
+/** Mọi giao dịch, chỉ đọc khi cần (đang tìm kiếm). undefined = không cần hoặc đang tải */
+export const useAllTransactionsWhen = (needed: boolean) => useLiveQuery(async () => (needed ? await db.transactions.toArray() : undefined), [needed])
+
 export const useMonthTransactions = (month: string) => useTransactionsBetween(month, month)
 
 export interface TripBundle {

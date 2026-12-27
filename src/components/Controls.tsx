@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { formatNumber, monthLabel, parseAmount, shiftMonth, currentMonth } from '../lib/format'
+import { useState, type ReactNode } from 'react'
+import { formatNumber, formatVND, monthLabel, parseAmount, readAmount, shiftMonth, currentMonth } from '../lib/format'
 import { Icon } from './Icon'
 
 export function TopBar({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) {
@@ -87,26 +87,52 @@ export function AmountInput({
 }: {
   id: string
   value: number
-  onChange: (v: number) => void
+  /** clear = false: chưa rõ số tiền (VD "1,5" chưa có đơn vị), khi đó v = 0 */
+  onChange: (v: number, clear: boolean) => void
   autoFocus?: boolean
   size?: 'lg' | 'md'
 }) {
+  // Đang gõ tắt ("50k", "1,5tr"): giữ nguyên chữ đã gõ, rời ô mới đổi thành số
+  const [draft, setDraft] = useState<{ text: string; value: number; clear: boolean } | null>(null)
+  const typing = draft?.value === value ? draft : null // số bị đổi từ bên ngoài (nút +50k) thì bỏ chữ đang gõ
+
+  function onType(text: string) {
+    // Chỉ có số và dấu chấm ngăn nghìn (kể cả khi đang xóa / chèn giữa số) -> định dạng lại ngay
+    const plain = /^[\d.]*$/.test(text) && !text.endsWith('.') && (!typing || !text.includes('.') || /^\d{1,3}(\.\d{3})+$/.test(text))
+    if (plain) {
+      setDraft(null)
+      return onChange(parseAmount(text), true)
+    }
+    const v = readAmount(text)
+    setDraft({ text, value: v ?? 0, clear: v != null })
+    onChange(v ?? 0, v != null)
+  }
+
   return (
-    <div className={`amount-input amount-${size}`}>
-      <input
-        id={id}
-        inputMode="numeric"
-        autoComplete="off"
-        enterKeyHint="done"
-        placeholder="0"
-        value={value ? formatNumber(value) : ''}
-        onChange={(e) => onChange(parseAmount(e.target.value))}
-        autoFocus={autoFocus}
-      />
-      <span className="amount-suffix" aria-hidden="true">
-        ₫
-      </span>
-    </div>
+    <>
+      <div className={`amount-input amount-${size}`}>
+        <input
+          id={id}
+          inputMode="numeric"
+          autoComplete="off"
+          enterKeyHint="done"
+          placeholder="0"
+          value={typing ? typing.text : value ? formatNumber(value) : ''}
+          onChange={(e) => onType(e.target.value)}
+          onBlur={() => typing?.clear && setDraft(null)}
+          aria-describedby={typing ? `${id}-read` : undefined}
+          autoFocus={autoFocus}
+        />
+        <span className="amount-suffix" aria-hidden="true">
+          ₫
+        </span>
+      </div>
+      {typing && (
+        <p id={`${id}-read`} className="hint amount-read" aria-live="polite">
+          {typing.clear ? `= ${formatVND(typing.value)}` : 'Chưa rõ số tiền. Gõ như 50k, 1,5tr hoặc 2tỷ.'}
+        </p>
+      )}
+    </>
   )
 }
 

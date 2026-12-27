@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayLabel, formatCompact, formatNumber, formatVND, monthLabel, parseAmount, shiftMonth, toISODate, fullDayLabel, monthGrid, WEEKDAYS } from './format'
+import { dayLabel, formatCompact, formatNumber, formatVND, monthLabel, parseAmount, shiftMonth, toISODate, fullDayLabel, monthGrid, WEEKDAYS, fold, readAmount } from './format'
 
 // Intl dùng khoảng trắng không ngắt (U+00A0) trước ₫
 const norm = (s: string) => s.replace(/\s/g, ' ')
@@ -66,4 +66,35 @@ describe('lịch chọn ngày', () => {
     const days = (month: string) => monthGrid(month).filter(Boolean).length
     expect([days('2026-12'), days('2026-11'), days('2026-02'), days('2028-02')]).toEqual([31, 30, 28, 29])
   })
+})
+
+describe('readAmount: số tiền gõ tắt', () => {
+  it.each([
+    ['50k', 50_000],
+    ['50K', 50_000],
+    ['50 nghìn', 50_000],
+    ['50 ngàn', 50_000],
+    ['1,5tr', 1_500_000],
+    ['1.5tr', 1_500_000],
+    ['1tr5', 1_500_000],
+    ['1tr250', 1_250_000],
+    ['2 triệu', 2_000_000],
+    ['1.250tr', 1_250_000_000],
+    ['1,250tr', 1_250_000],
+    ['1.250,5tr', 1_250_500_000],
+    ['2tỷ', 2_000_000_000],
+    ['1,2 tỉ', 1_200_000_000],
+    ['50.000đ', 50_000],
+    ['50,000 VND', 50_000],
+    ['+1.250.000 ₫', 1_250_000],
+    ['50 000', 50_000],
+    ['', 0],
+  ])('%s', (text, amount) => expect(readAmount(text)).toBe(amount))
+
+  it.each(['1,5', '1.5', '50,', '5t', '45000+30000', 'abc', 'k', '1,5tr5', '1.50.00', '99999 tỷ'])('không đoán: %s', (text) => expect(readAmount(text)).toBeNull())
+})
+
+describe('fold', () => {
+  it('bỏ dấu, chữ thường, đ -> d', () => expect(fold('Phở Bò ĐẶC BIỆT')).toBe('pho bo dac biet'))
+  it('dấu dựng sẵn và dấu tổ hợp như nhau', () => expect(fold('Phở'.normalize('NFD'))).toBe(fold('Phở'.normalize('NFC'))))
 })

@@ -27,6 +27,46 @@ export function parseAmount(input: string): number {
   return digits ? Number(digits) : 0
 }
 
+/** Bỏ dấu tiếng Việt + chữ thường: "Phở Bò" -> "pho bo" */
+export const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replaceAll('đ', 'd')
+
+const UNITS: Record<string, number> = { k: 1e3, n: 1e3, ng: 1e3, nghin: 1e3, ngan: 1e3, tr: 1e6, trieu: 1e6, m: 1e6, ty: 1e9, ti: 1e9 }
+const AMOUNT_RE = new RegExp(`^([\\d.,]+)(?:(${Object.keys(UNITS).sort((a, b) => b.length - a.length).join('|')})(\\d{0,3}))?$`)
+const MAX_AMOUNT = 1e13
+
+/**
+ * Đọc số tiền gõ tay, kể cả gõ tắt: "50k", "1,5tr", "1tr5", "2 tỷ", "50.000đ", "50,000 VND".
+ * null = không chắc là bao nhiêu (VD "1,5" chưa có đơn vị): thà báo còn hơn đoán sai.
+ */
+export function readAmount(input: string): number | null {
+  const s = fold(input)
+    .replace(/[\s₫]/g, '')
+    .replace(/^[+\-−]/, '')
+    .replace(/(vnd|dong|d)$/, '')
+  if (!s) return 0
+  const m = AMOUNT_RE.exec(s)
+  if (!m) return null
+  const [, num, unit, tail] = m
+  let n: number
+  if (/^\d+$/.test(num)) n = Number(num)
+  else if (/^\d{1,3}(\.\d{3})+$/.test(num)) n = Number(num.replaceAll('.', ''))
+  else if (!unit) {
+    if (!/^\d{1,3}(,\d{3})+$/.test(num)) return null
+    n = Number(num.replaceAll(',', ''))
+  } else if (tail) return null // "1,5tr5"
+  else if (/^(\d+|\d{1,3}(\.\d{3})+),\d+$/.test(num)) n = Number(num.replaceAll('.', '').replace(',', '.'))
+  else if (/^\d+\.\d+$/.test(num)) n = Number(num)
+  else return null
+  if (unit) n = (n + (tail ? Number(`0.${tail}`) : 0)) * UNITS[unit]
+  n = Math.round(n)
+  return n < MAX_AMOUNT ? n : null
+}
+
 // ---- Ngày tháng: luôn dùng giờ địa phương, không dùng toISOString() (lệch UTC) ----
 
 const pad = (n: number) => String(n).padStart(2, '0')

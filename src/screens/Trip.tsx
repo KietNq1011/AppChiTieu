@@ -3,7 +3,7 @@ import { DateField } from '../components/DateField'
 import { CategoryBars } from '../components/Charts'
 import { AmountInput, EmptyState, Segmented, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
-import { Sheet } from '../components/Sheet'
+import { Sheet, useDirty } from '../components/Sheet'
 import { CategoryPicker, CategoryTile } from '../components/Tile'
 import type { SettlementDirection, TripExpense, TripMember } from '../db'
 import { useLookup, useTrip, type Lookup, type TripBundle } from '../hooks'
@@ -186,6 +186,9 @@ function TripExpenseForm({ bundle, expense, onClose }: { bundle: TripBundle; exp
   const [participantIds, setParticipantIds] = useState<number[]>(expense?.participantIds ?? members.map((m) => m.id))
   const [walletId, setWalletId] = useState<number | undefined>(expense?.walletId)
   const [date, setDate] = useState(expense?.date ?? todayISO())
+  const dirty = useDirty(
+    expense ? [amount, desc, categoryId, paidBy, [...participantIds].sort(), date, expense.walletId != null && walletId] : [amount, desc],
+  )
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -237,7 +240,7 @@ function TripExpenseForm({ bundle, expense, onClose }: { bundle: TripBundle; exp
   }
 
   return (
-    <Sheet title={expense ? 'Sửa khoản chi chung' : 'Thêm khoản chi chung'} onClose={onClose}>
+    <Sheet title={expense ? 'Sửa khoản chi chung' : 'Thêm khoản chi chung'} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         <div className="field">
           <label htmlFor="te-amount">Số tiền</label>
@@ -540,6 +543,7 @@ function SettlementForm({
   const [amount, setAmount] = useState(initialDir === 'in' ? status.owesMe : status.iOwe)
   const [walletId, setWalletId] = useState<number | undefined>(wallets.find((w) => !w.archived)?.id)
   const [date, setDate] = useState(todayISO())
+  const dirty = useDirty([direction, amount, date])
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -567,7 +571,7 @@ function SettlementForm({
   }
 
   return (
-    <Sheet title={`Thanh toán với ${member.name}`} onClose={onClose}>
+    <Sheet title={`Thanh toán với ${member.name}`} onClose={onClose} dirty={dirty}>
       <form onSubmit={onSubmit} noValidate>
         {options.length > 1 && <Segmented label="Chiều thanh toán" value={direction} options={options} onChange={changeDir} />}
         <p className="hint" style={{ marginTop: 12 }}>
