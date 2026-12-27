@@ -60,6 +60,27 @@ const HELPERS = `
     window.scrollTo(0, 0)
     return [...out]
   }
+  // Bấm thử cách tâm mỗi nút 21px (trên, dưới, trái, phải): phải trúng chính nút đó, tức vùng chạm ≥ 42–44px
+  window.$small = async () => {
+    const out = new Set(), root = document.querySelector('.sheet') ?? document
+    for (const el of root.querySelectorAll('button, a[href], select')) {
+      if (el.disabled || !el.getClientRects().length) continue
+      el.scrollIntoView({ block: 'center' }); await new Promise(requestAnimationFrame)
+      const r = el.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2
+      for (const [dx, dy] of [[0, -21], [0, 21], [-21, 0], [21, 0]]) {
+        const hit = document.elementFromPoint(x + dx, y + dy)
+        if (hit && hit !== el && !el.contains(hit)) out.add((el.getAttribute('aria-label') ?? el.textContent).trim().slice(0, 30) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' (' + dx + ',' + dy + ') → ' + (hit.className || hit.tagName))
+      }
+    }
+    return [...out]
+  }
+  // Tương phản giữa màu chữ và nền đặc gần nhất phía sau
+  window.$contrast = (el) => {
+    const rgb = (c) => c.match(/[\\d.]+/g).map(Number), lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+    let p = el, bg; do { bg = rgb(getComputedStyle(p).backgroundColor); p = p.parentElement } while (p && bg[3] === 0)
+    const a = lum(rgb(getComputedStyle(el).color).slice(0, 3)), b = lum(bg.slice(0, 3))
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  }
 `
 const size = (width, height = 844) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
 const hero = () => ev(`$text('.hero')`)
@@ -153,7 +174,50 @@ try {
   await step(`location.hash = '#/cai-dat'`); const t3 = await tint('main .cat-btn')
   check('Danh mục Ăn uống cùng 1 màu ở Giao dịch, Thống kê, Cài đặt', t1 === t2 && t2 === t3 && t1 === 'rgb(255, 232, 214)', [t1, t2, t3].join(' '))
 
-  // 7. Tiêu quá
+  // 7. Danh sách giao dịch: ghi chú là dòng chính
+  await step(`location.hash = '#/giao-dich'`)
+  const rows = await ev(`[...document.querySelectorAll('main .tx-row')].map(r => [...r.querySelectorAll('.tx-title, .tx-sub')].map(e => e.innerText.trim()).join('|'))`)
+  check('Dòng giao dịch: ghi chú ở trên, danh mục · ví ở dưới', rows.includes('Phở bò|Ăn uống · Tiền mặt') && rows.includes('Rút tiền mặt|Vietcombank → Tiền mặt'), rows.join(' ; '))
+  const long = await ev(`(() => { const r = [...document.querySelectorAll('main .tx-row')].find(r => r.textContent.includes('Áo khoác')); const t = r.querySelector('.tx-title'); return { cao: t.getBoundingClientRect().height / parseFloat(getComputedStyle(t).lineHeight), vi: r.querySelector('.tx-sub').innerText } })()`)
+  check('Ghi chú dài: tối đa 2 dòng, vẫn thấy danh mục và ví', Math.round(long.cao) === 2 && long.vi === 'Mua sắm · Vietcombank', JSON.stringify(long))
+
+  // 8. Vùng chạm ≥ 44px
+  for (const w of [390, 320]) {
+    await size(w)
+    const small = []
+    for (const r of ['/', '/giao-dich', '/thong-ke', '/ngan-sach', '/co-dinh', '/vi', '/cai-dat', '/di-chung']) {
+      await step(`location.hash = '#${r}'`, 250)
+      const t = await ev(`$small()`)
+      if (t.length) small.push(`${r}: ${t.join(' | ')}`)
+    }
+    await step(`location.hash = '#/giao-dich'`, 250); await step(`document.querySelector('.fab').click()`, 500)
+    const t = await ev(`$small()`)
+    if (t.length) small.push(`form: ${t.join(' | ')}`)
+    await step(`document.querySelector('.sheet-header .icon-btn').click()`)
+    check(`Rộng ${w}px: mọi nút ở 8 màn + form thêm giao dịch chạm được trong vùng 44px`, !small.length, small.join(' ; '))
+  }
+  await size(390)
+
+  // 9. Bảng "Đã trả", ô chọn tháng, chữ đỏ
+  await step(`location.hash = '#/co-dinh'`); await step(`[...document.querySelectorAll('main .btn-sm')].find(b => b.textContent.includes('Đã trả')).click()`, 500)
+  const pay = await ev(`(() => { const a = $rect('#pay-wallet'), b = document.querySelector('label[for=pay-date]').closest('.field').getBoundingClientRect(); return { duoi: b.top >= a.bottom, rong: Math.abs((b.right - b.left) - (a.right - a.left)) } })()`)
+  check('Bảng "Đã trả": Ví và Ngày trả mỗi ô 1 dòng, rộng bằng nhau', pay.duoi && pay.rong < 1, JSON.stringify(pay))
+  await step(`document.querySelector('.sheet-header .icon-btn').click()`)
+  for (const theme of ['light', 'dark']) {
+    await ev(`localStorage.setItem('sct:theme', '${theme}')`); await send('Page.reload'); await sleep(1300); await ev(HELPERS)
+    await step(`[...document.querySelectorAll('main .bill-row .tx-title')].find(e => e.textContent.includes('Internet')).closest('button').click()`, 400); await step(`$btn('Sửa khoản').click()`, 500)
+    const c = await ev(`$contrast($btn('Xóa'))`)
+    check(`Chữ đỏ "Xóa" tương phản ≥ 4,5 (${theme})`, c >= 4.5, c.toFixed(2))
+  }
+  const month = await ev(`(() => { const e = document.querySelector('#bill-start'); return { the: e.tagName, chon: e.selectedOptions[0].text, dau: e.options[0].text, cuoi: e.options[e.options.length - 1].text, native: document.querySelectorAll('input[type=month]').length } })()`)
+  check('Ô "Bắt đầu từ tháng" là danh sách tiếng Việt, từ 12/2023 đến 12/2027', month.the === 'SELECT' && month.chon === 'Tháng 12/2026' && month.dau === 'Tháng 12/2027' && month.cuoi === 'Tháng 12/2023' && !month.native, JSON.stringify(month))
+  await size(320); await sleep(200)
+  const due = await ev(`(() => { const a = $rect('#bill-due'), b = $rect('#bill-start'); return { duoi: b.top >= a.bottom, rong: a.right - a.left } })()`)
+  check('Rộng 320px: "Ngày đến hạn" và "Bắt đầu từ tháng" mỗi ô 1 dòng', due.duoi && due.rong > 250, JSON.stringify(due))
+  await shot('l06-khoan-320'); await size(390)
+  await ev(`localStorage.setItem('sct:theme', 'light')`); await send('Page.reload'); await sleep(1300); await ev(HELPERS)
+
+  // 10. Tiêu quá
   await step(`location.hash = '#/'`)
   await seed(`${TX} T('2026-12-24', 'expense', 2000000, 3, 2, 'Mua to')`)
   h = await hero() // đầu ngày vẫn 1.192.500; đã tiêu 2.142.000 -> quá 949.500; còn 7.398.000 / 7 ngày = 1.056.857
@@ -162,6 +226,16 @@ try {
   h = await hero()
   check('Vượt cả tháng: "Tháng này đã tiêu vượt 1.602.000", thẻ đổi màu', h.includes('Tháng này đã tiêu vượt 1.602.000 ₫') && h.includes('Đã dùng 108%') && (await ev(`!!document.querySelector('.hero-over')`)), h)
   await shot('l05-vuot')
+
+  // 11. Tiền tỷ: không rớt chữ ₫, không tràn
+  await seed(`${TX} T('2026-12-02', 'income', 98765432100, 11, 2, 'Bán đất'); T('2026-12-03', 'expense', 12345678900, 3, 2, 'Mua nhà')`)
+  for (const w of [390, 320]) {
+    await size(w); await sleep(250)
+    const big = await ev(`(() => { const lines = (e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].map(r => Math.round(r.bottom / 8))).size }
+      return { hero: $text('.hero-value'), xuong: [...document.querySelectorAll('.hero-value, .kpi-value')].filter(e => lines(e) > 1).map(e => e.innerText), tran: [...document.querySelectorAll('.hero-value, .kpi-value')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.innerText), ngang: document.documentElement.scrollWidth - innerWidth } })()`)
+    check(`Rộng ${w}px: số tiền tỷ nằm trên 1 dòng, không tràn`, /\d{1,3}(\.\d{3}){3} ₫/.test(big.hero) && !big.xuong.length && !big.tran.length && big.ngang <= 0, JSON.stringify(big))
+    await shot(`l07-tien-ty-${w}`)
+  }
 } catch (err) {
   results.push('ERROR  ' + err.message)
 } finally {

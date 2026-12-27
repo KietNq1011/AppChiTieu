@@ -35,7 +35,7 @@ export function CategorySheet({
         </span>
         <strong className="tabnum">{formatVND(total)}</strong>
       </p>
-      {txs.length === 0 ? <EmptyState icon="🗒️" title="Không còn giao dịch nào" /> : <TxGroupedList txs={txs} lookup={lookup} noteFirst />}
+      {txs.length === 0 ? <EmptyState icon="🗒️" title="Không còn giao dịch nào" /> : <TxGroupedList txs={txs} lookup={lookup} oneCategory />}
     </Sheet>
   )
 }

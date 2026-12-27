@@ -21,7 +21,7 @@ import { deleteTransactions, toastDeleted } from '../lib/undo'
 import { useUI } from '../ui'
 import { ALL_MONTHS, AmountFrom } from './AmountFrom'
 import { DateField } from './DateField'
-import { AmountInput } from './Controls'
+import { AmountInput, MonthSelect } from './Controls'
 import { StatusIcon } from './Icon'
 import { Sheet } from './Sheet'
 import { CategoryPicker, CategoryTile } from './Tile'
@@ -521,29 +521,27 @@ function PayBillSheet({ status, billTxs, onClose }: { status: BillStatus; billTx
             Dùng số này làm số dự kiến cho các tháng sau
           </label>
         )}
-        <div className="row-2">
-          <div className="field">
-            <label htmlFor="pay-wallet">Trả từ ví</label>
-            <select
-              id="pay-wallet"
-              className="input"
-              value={walletId ?? ''}
-              onChange={(e) => setWalletId(e.target.value ? Number(e.target.value) : undefined)}
-            >
-              <option value="" disabled>
-                Chọn ví
+        <div className="field">
+          <label htmlFor="pay-wallet">Trả từ ví</label>
+          <select
+            id="pay-wallet"
+            className="input"
+            value={walletId ?? ''}
+            onChange={(e) => setWalletId(e.target.value ? Number(e.target.value) : undefined)}
+          >
+            <option value="" disabled>
+              Chọn ví
+            </option>
+            {walletOptions.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.icon} {w.name}
               </option>
-              {walletOptions.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.icon} {w.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="pay-date">Ngày trả</label>
-            <DateField id="pay-date" label="Ngày trả" value={date} onChange={setDate} />
-          </div>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="pay-date">Ngày trả</label>
+          <DateField id="pay-date" label="Ngày trả" value={date} onChange={setDate} />
         </div>
         <div className="field">
           <label htmlFor="pay-note">Ghi chú</label>
@@ -710,7 +708,7 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
           </div>
           <div className="field">
             <label htmlFor="bill-start">Bắt đầu từ tháng</label>
-            <input id="bill-start" type="month" className="input" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} />
+            <MonthSelect id="bill-start" value={startMonth} onChange={setStartMonth} />
           </div>
         </div>
         {dueDay > 28 && <p className="hint">Tháng không có ngày {dueDay} sẽ tính hạn vào ngày cuối tháng.</p>}
@@ -759,13 +757,7 @@ function BillForm({ bill, month, onClose }: { bill?: Bill; month: string; onClos
             </p>
             <div className="field">
               <label htmlFor="bill-carry-from">Tính kết chuyển từ tháng</label>
-              <input
-                id="bill-carry-from"
-                type="month"
-                className="input"
-                value={carryFromShown}
-                onChange={(e) => setCarryFrom(e.target.value)}
-              />
+              <MonthSelect id="bill-carry-from" value={carryFromShown} onChange={setCarryFrom} />
             </div>
           </>
         )}

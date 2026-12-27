@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { BillRow, BillSheets, type BillSheetState } from '../components/Bills'
 import { ALL_MONTHS, AmountFrom } from '../components/AmountFrom'
-import { AmountInput, EmptyState, MonthPicker, Segmented, TopBar } from '../components/Controls'
+import { AmountInput, EmptyState, MonthPicker, MonthSelect, Segmented, TopBar } from '../components/Controls'
 import { Icon, StatusIcon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
 import { CategoryTile } from '../components/Tile'
@@ -372,13 +372,7 @@ function BudgetForm({ category, budget, onClose }: { category: Category; budget?
             </p>
             <div className="field">
               <label htmlFor="budget-carry-from">Tính từ tháng</label>
-              <input
-                id="budget-carry-from"
-                type="month"
-                className="input"
-                value={carryFrom}
-                onChange={(e) => setCarryFrom(e.target.value)}
-              />
+              <MonthSelect id="budget-carry-from" value={carryFrom} onChange={setCarryFrom} />
             </div>
           </>
         )}

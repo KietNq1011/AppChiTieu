@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { CategorySheet } from '../components/CategorySheet'
 import { CategoryBars, Legend, TrendChart, TrendTable } from '../components/Charts'
-import { EmptyState, MonthPicker, Segmented, TopBar } from '../components/Controls'
+import { EmptyState, MonthPicker, MonthSelect, Segmented, TopBar } from '../components/Controls'
 import { StatusIcon } from '../components/Icon'
 import { Sheet } from '../components/Sheet'
 import { db, PREF_SPEND_CARRY, type Bill, type CategoryKind, type Transaction } from '../db'
@@ -280,7 +280,7 @@ function SpendCarrySheet({ carryFrom, onClose }: { carryFrom?: string; onClose: 
         {on && (
           <div className="field">
             <label htmlFor="spend-carry-from">Tính từ tháng</label>
-            <input id="spend-carry-from" type="month" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <MonthSelect id="spend-carry-from" value={from} onChange={setFrom} />
             <p className="hint">Nên chọn tháng đã ghi đủ thu nhập và chi tiêu, nếu không số dư đầu kỳ sẽ bị âm.</p>
           </div>
         )}

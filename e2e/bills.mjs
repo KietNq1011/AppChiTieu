@@ -86,7 +86,8 @@ const SEED_V1 = `new Promise((resolve, reject) => {
 
 // iPhone: ô ngày/tháng còn kiểu gốc của hệ điều hành thì bề rộng bị cộng thêm phần đệm + viền (như box-sizing: content-box).
 // Giả lập điều đó rồi kiểm tra bảng không kéo ngang được.
-async function checkNoSideScroll(label) {
+// coNgay: bảng này có ô ngày kiểu gốc (form khoản cố định thì chỉ còn danh sách chọn)
+async function checkNoSideScroll(label, coNgay = true) {
   const r = await ev(`(() => {
     const dates = [...$sheet().querySelectorAll('input[type=date], input[type=month]')]
     for (const el of dates) if (getComputedStyle(el).appearance !== 'none') el.style.boxSizing = 'content-box'
@@ -95,7 +96,7 @@ async function checkNoSideScroll(label) {
     for (const el of dates) el.style.boxSizing = ''
     return res
   })()`)
-  check(`iPhone: ${label} không bị kéo ngang`, r.dates > 0 && r.thua <= 0 && !r.keoNgang, JSON.stringify(r))
+  check(`iPhone: ${label} không bị kéo ngang`, r.dates > 0 === coNgay && r.thua <= 0 && !r.keoNgang, JSON.stringify(r))
 }
 
 try {
@@ -141,7 +142,7 @@ try {
   if (day <= 5 || dueNet > dim) throw new Error('Kịch bản cần ngày 6..' + (dim - 6) + ', hôm nay ' + day)
   await addBill('Tiền nhà', null, '5000000', 5)
   check('Gợi ý "Tiền nhà" chọn sẵn danh mục Nhà ở', (await ev(`$sheet().querySelector('.cat-btn[aria-checked=true]')?.textContent`))?.includes('Nhà ở'))
-  await checkNoSideScroll('form chi phí cố định')
+  await checkNoSideScroll('form chi phí cố định', false)
   await shot('b02-bill-form')
   await step(`$btn('Lưu', $sheet())`, 600)
   await addBill('Tiền điện', null, '500000', dueElec)

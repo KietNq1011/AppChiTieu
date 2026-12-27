@@ -35,6 +35,27 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
   )
 }
 
+/**
+ * Ô chọn tháng (YYYY-MM), mới nhất trên cùng: 12 tháng tới đến 3 năm trước, luôn có tháng đang chọn.
+ * Dùng danh sách thay cho <input type="month"> vì ô gốc hiện theo ngôn ngữ của máy và khó chỉnh trên iPhone.
+ */
+export function MonthSelect({ id, value, onChange }: { id: string; value: string; onChange: (month: string) => void }) {
+  const now = currentMonth()
+  const newest = shiftMonth(now, 12)
+  const oldest = shiftMonth(now, -36)
+  const months: string[] = []
+  for (let m = value > newest ? value : newest; m >= oldest || m >= value; m = shiftMonth(m, -1)) months.push(m)
+  return (
+    <select id={id} className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+      {months.map((m) => (
+        <option key={m} value={m}>
+          {monthLabel(m)}
+        </option>
+      ))}
+    </select>
+  )
+}
+
 export function Segmented<T extends string>({
   value,
   options,

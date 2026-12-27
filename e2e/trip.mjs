@@ -108,8 +108,8 @@ try {
     return ev(`$text('main')`)
   }
   let p = await personal()
-  check('Sổ cá nhân: khách sạn 2.800.000 + ghi chú cấn trừ', /Nhà ở[\s\S]{0,80}Đà Lạt: Khách sạn[^\n]*cấn trừ với Bình[\s\S]{0,40}−2\.800\.000/.test(p))
-  check('Sổ cá nhân: phần ăn tối của tôi 200.000', /Ăn uống[\s\S]{0,80}phần của tôi – Ăn tối[\s\S]{0,40}−200\.000/.test(p))
+  check('Sổ cá nhân: khách sạn 2.800.000 + ghi chú cấn trừ', /Đà Lạt: Khách sạn[^\n]*cấn trừ với Bình[\s\S]{0,40}Nhà ở[\s\S]{0,40}−2\.800\.000/.test(p), p)
+  check('Sổ cá nhân: phần ăn tối của tôi 200.000', /phần của tôi – Ăn tối[\s\S]{0,60}Ăn uống[\s\S]{0,40}−200\.000/.test(p), p)
 
   // 6. Chi trả lại 1tr vào Vietcombank
   await step(`history.back()`, 600)

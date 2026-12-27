@@ -11,18 +11,18 @@ export function TxAmount({ tx }: { tx: Transaction }) {
   return <span className="tx-amount amt-transfer">{formatVND(tx.amount)}</span>
 }
 
-/** noteFirst: danh sách chỉ có 1 danh mục nên lấy ghi chú làm dòng chính */
-export function TxRow({ tx, lookup, showDate, noteFirst }: { tx: Transaction; lookup: Lookup; showDate?: boolean; noteFirst?: boolean }) {
+/** Dòng chính là ghi chú (thứ giúp nhận ra khoản chi), không có thì tên danh mục. oneCategory: danh sách chỉ có 1 danh mục nên không lặp lại tên. */
+export function TxRow({ tx, lookup, showDate, oneCategory }: { tx: Transaction; lookup: Lookup; showDate?: boolean; oneCategory?: boolean }) {
   const ui = useUI()
   const cat = tx.categoryId != null ? lookup.categoryById.get(tx.categoryId) : undefined
   const wallet = lookup.walletById.get(tx.walletId)
   const toWallet = tx.toWalletId != null ? lookup.walletById.get(tx.toWalletId) : undefined
 
   const isTransfer = tx.kind === 'transfer'
-  const noteAsTitle = noteFirst && !!tx.note
-  const title = noteAsTitle ? tx.note : isTransfer ? 'Chuyển tiền' : (cat?.name ?? 'Không rõ')
+  const category = isTransfer ? 'Chuyển tiền' : (cat?.name ?? 'Không rõ')
+  const title = tx.note || category
   const walletText = isTransfer ? `${wallet?.name ?? '?'} → ${toWallet?.name ?? '?'}` : wallet?.name
-  const sub = [showDate ? dayLabel(tx.date) : null, walletText, noteAsTitle ? null : tx.note].filter(Boolean).join(' · ')
+  const sub = [showDate ? dayLabel(tx.date) : null, tx.note && !isTransfer && !oneCategory ? category : null, walletText].filter(Boolean).join(' · ')
 
   return (
     <li>
@@ -39,7 +39,7 @@ export function TxRow({ tx, lookup, showDate, noteFirst }: { tx: Transaction; lo
 }
 
 /** Danh sách nhóm theo ngày; `txs` phải được sắp mới nhất trước. */
-export function TxGroupedList({ txs, lookup, noteFirst }: { txs: Transaction[]; lookup: Lookup; noteFirst?: boolean }) {
+export function TxGroupedList({ txs, lookup, oneCategory }: { txs: Transaction[]; lookup: Lookup; oneCategory?: boolean }) {
   const groups: { date: string; items: Transaction[] }[] = []
   for (const t of txs) {
     const last = groups.at(-1)
@@ -64,7 +64,7 @@ export function TxGroupedList({ txs, lookup, noteFirst }: { txs: Transaction[]; 
             </header>
             <ul className="tx-list">
               {g.items.map((tx) => (
-                <TxRow key={tx.id} tx={tx} lookup={lookup} noteFirst={noteFirst} />
+                <TxRow key={tx.id} tx={tx} lookup={lookup} oneCategory={oneCategory} />
               ))}
             </ul>
           </section>

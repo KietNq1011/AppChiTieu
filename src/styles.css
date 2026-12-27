@@ -34,6 +34,7 @@
   --good: #0aac23;
   --warning: #fbb315;
   --critical: #dc3c3d;
+  --critical-text: #cc2f31; /* chữ đỏ: tương phản ≥ 4,5:1 */
 
   /* Thẻ màu đầu trang: chữ trắng / chữ phụ đạt tương phản ≥ 4,5:1 trên cả 2 đầu dải màu */
   --hero: linear-gradient(135deg, #2167c4, #3a3f9f);
@@ -63,6 +64,7 @@
   color-scheme: dark;
   --bg: #0b0b0b;
   --surface: #191919;
+  --critical-text: #f07374;
   --surface-2: #242424;
   --track: #242424;
   --text: #efefef;
@@ -202,8 +204,15 @@ main {
 }
 .row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+/* Màn rất hẹp: 2 ô chọn cạnh nhau bị cắt chữ ("Ngày 24" thành "Ngày 2") -> mỗi ô 1 dòng */
+@media (max-width: 359px) {
+  .sheet .row-2 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
 }
 .stack {
   display: grid;
@@ -265,8 +274,8 @@ main > .row-2 .btn-secondary {
 }
 .btn-danger {
   background: transparent;
-  color: var(--critical);
-  box-shadow: inset 0 0 0 1px var(--critical);
+  color: var(--critical-text);
+  box-shadow: inset 0 0 0 1px var(--critical-text);
 }
 .btn:active:not(:disabled) {
   transform: scale(0.98);
@@ -279,6 +288,26 @@ main > .row-2 .btn-secondary {
   font-weight: 600;
   font-size: 14px;
   text-decoration: none;
+}
+
+/* Nút nhìn nhỏ nhưng vùng chạm ≥ 44px mỗi chiều (mức Apple khuyên), không đổi bố cục */
+button.link,
+a.link,
+.btn-sm,
+.chip,
+.month-label,
+.segmented button {
+  position: relative;
+}
+button.link::after,
+a.link::after,
+.btn-sm::after,
+.chip::after,
+.month-label::after,
+.segmented button::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2));
 }
 
 /* ===== Bottom nav & FAB ===== */
@@ -376,7 +405,7 @@ main > .row-2 .btn-secondary {
   color: var(--hero-text-2);
 }
 .hero-value {
-  font-size: 36px;
+  font-size: clamp(26px, 9vw, 36px); /* máy 320px: số tiền tỷ vẫn nằm trên 1 dòng */
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.5px;
@@ -425,18 +454,21 @@ main > .row-2 .btn-secondary {
   outline-color: #ffffff;
 }
 .kpi-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap; /* số quá dài thì 2 ô xếp trên dưới, không cắt số tiền */
   gap: 8px;
 }
 .kpi {
+  flex: 1 1 calc(50% - 4px);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--surface-2);
+}
+.kpi .kpi-value {
+  white-space: nowrap;
 }
 .kpi-label {
   font-size: 13px;
@@ -611,6 +643,13 @@ main > .segmented {
 .tx-title {
   font-weight: 600;
 }
+.tx-row .tx-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 .tx-sub {
   font-size: 13px;
   color: var(--text-2);
@@ -680,7 +719,7 @@ main > .segmented {
 }
 .menu-danger > :first-child,
 .menu-danger > span {
-  color: var(--critical);
+  color: var(--critical-text);
 }
 .fold {
   margin: 0 0 12px;
@@ -917,9 +956,8 @@ main > .segmented {
   background: var(--surface-2);
   font-size: 16px; /* >=16px để iOS không tự zoom */
 }
-/* iPhone: ô ngày/tháng kiểu gốc rộng hơn khung (cộng thêm padding + viền) làm cả bảng bị kéo ngang */
-input[type='date'].input,
-input[type='month'].input {
+/* iPhone: ô ngày kiểu gốc rộng hơn khung (cộng thêm padding + viền) làm cả bảng bị kéo ngang */
+input[type='date'].input {
   -webkit-appearance: none;
   appearance: none;
   min-width: 0;
@@ -957,10 +995,11 @@ input[type='month'].input {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px 6px;
   margin-top: 6px;
 }
 .chip {
+  min-height: 36px;
   border: 0;
   border-radius: 999px;
   padding: 6px 9px;
@@ -1042,7 +1081,7 @@ input[type='month'].input {
   accent-color: var(--accent);
 }
 .form-error {
-  color: var(--critical);
+  color: var(--critical-text);
   font-weight: 600;
   font-size: 14px;
   margin: 0 0 10px;
