@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { BackupSettings, backupNow } from '../components/BackupReminder'
 import { EmojiPicker, Segmented, TopBar } from '../components/Controls'
 import { Icon } from '../components/Icon'
 import { Sheet, useDirty } from '../components/Sheet'
@@ -8,7 +9,8 @@ import { SyncCard } from '../components/SyncCard'
 import { CategoryTile } from '../components/Tile'
 import { db, EXPENSE_ICONS, INCOME_ICONS, type Category, type CategoryKind } from '../db'
 import { useLookup } from '../hooks'
-import { downloadFile, exportBackup, parseBackup, restoreBackup, transactionsToCSV } from '../lib/backup'
+import { downloadFile, parseBackup, restoreBackup, transactionsToCSV } from '../lib/backup'
+import { forgetBackup, markBackedUp } from '../lib/backupReminder'
 import { todayISO } from '../lib/format'
 import { isIOS, isStandalone, useInstallPrompt } from '../lib/install'
 import { disconnect, getSheetSyncState, syncNow, useSheetSync } from '../lib/sheetController'
@@ -43,11 +45,6 @@ export function Settings() {
 
   const list = categories.filter((c) => c.kind === kind).sort((a, b) => Number(a.archived) - Number(b.archived))
 
-  async function onExportJSON() {
-    const data = await exportBackup()
-    downloadFile(`so-chi-tieu-${todayISO()}.json`, JSON.stringify(data, null, 2), 'application/json')
-  }
-
   async function onExportCSV() {
     const [txs, bills] = await Promise.all([db.transactions.toArray(), db.bills.toArray()])
     downloadFile(`giao-dich-${todayISO()}.csv`, transactionsToCSV(txs, categories, wallets, bills), 'text/csv;charset=utf-8')
@@ -67,6 +64,7 @@ export function Settings() {
       )
       if (!ok) return
       await restoreBackup(data)
+      markBackedUp(data.exportedAt) // dữ liệu máy này giờ chính là file vừa chọn
       ui.toast('Đã khôi phục dữ liệu')
       if (getSheetSyncState().enabled) void syncNow()
     } catch (err) {
@@ -89,6 +87,7 @@ export function Settings() {
     if (!window.confirm('Chắc chắn xóa? Không thể hoàn tác.')) return
     // Tắt đồng bộ trước, nếu không lần mở app sau sẽ lấy lại dữ liệu từ Sheet
     if (synced) disconnect()
+    forgetBackup()
     await db.delete()
     location.reload()
   }
@@ -148,8 +147,9 @@ export function Settings() {
               ? 'Dữ liệu nằm trên máy này và được đồng bộ lên Google Sheet. Vẫn nên xuất sao lưu định kỳ.'
               : 'Dữ liệu chỉ nằm trên thiết bị này. Hãy xuất sao lưu định kỳ — xóa dữ liệu trình duyệt hoặc gỡ app sẽ mất hết.'}
           </p>
+          <BackupSettings />
           <div className="menu">
-            <button type="button" className="list-row menu-row" onClick={onExportJSON}>
+            <button type="button" className="list-row menu-row" onClick={() => void backupNow(ui)}>
               <Icon name="download" size={20} />
               <span>Xuất sao lưu (.json)</span>
               <Icon name="chevronRight" size={18} />

@@ -383,6 +383,24 @@ a.link::after,
   background: var(--accent-soft);
   font-size: 14px;
 }
+/* Nội dung trên, 2 nút dưới */
+.banner-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.banner-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.backup-info {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+.backup-info > p:first-child {
+  margin: 0 0 12px;
+}
 .hero {
   display: flex;
   flex-direction: column;

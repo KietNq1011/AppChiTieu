@@ -1,5 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { downloadFile, exportBackup, mergeIntoLocal, parseBackup, readSnapshot, type BackupFile } from '../lib/backup'
+import { db } from '../db'
+import { exportBackup, mergeIntoLocal, parseBackup, readSnapshot, shareOrDownload, type BackupFile } from '../lib/backup'
+import { getBackupState, markBackedUp } from '../lib/backupReminder'
 import { todayISO } from '../lib/format'
 import { mergeSnapshots, type MergeGroup, type MergeResult } from '../lib/sync'
 import { useUI } from '../ui'
@@ -14,22 +16,6 @@ const GROUP_LABEL: Record<MergeGroup, string> = {
   bills: 'Chi phí cố định',
   trips: 'Đi chung',
   prefs: 'Cài đặt',
-}
-
-/** Điện thoại: mở bảng chia sẻ (Zalo, Messenger, Drive…); máy tính hoặc không hỗ trợ: tải file về */
-async function shareOrDownload(name: string, content: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
-  const file = new File([content], name, { type: 'application/json' })
-  const touch = window.matchMedia?.('(pointer: coarse)').matches
-  if (touch && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Dữ liệu Sổ Chi Tiêu' })
-      return 'shared'
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
-    }
-  }
-  downloadFile(name, content, 'application/json')
-  return 'downloaded'
 }
 
 const timeLabel = (iso: string) => {
@@ -47,7 +33,9 @@ export function SyncCard() {
   async function onSend() {
     const data = await exportBackup()
     const stamp = new Date().toTimeString().slice(0, 5).replace(':', '')
-    const res = await shareOrDownload(`so-chi-tieu-dong-bo-${todayISO()}-${stamp}.json`, JSON.stringify(data))
+    const res = await shareOrDownload(`so-chi-tieu-dong-bo-${todayISO()}-${stamp}.json`, JSON.stringify(data), 'Dữ liệu Sổ Chi Tiêu')
+    // File gửi đi chứa toàn bộ dữ liệu nên cũng là 1 bản sao lưu
+    if (res !== 'cancelled') markBackedUp(data.exportedAt)
     if (res === 'downloaded') ui.toast('Đã tải file — gửi file này sang máy kia rồi bấm “Nhận & gộp”')
   }
 
@@ -69,8 +57,11 @@ export function SyncCard() {
     if (!preview || busy) return
     setBusy(true)
     try {
+      // Máy mới chưa ghi gì: sau khi gộp, dữ liệu máy này chính là file đó
+      const fresh = getBackupState().lastAt == null && (await db.transactions.count()) === 0
       // Tính lại với dữ liệu mới nhất của máy này rồi ghi (atomic)
       await mergeIntoLocal(preview.file)
+      if (fresh) markBackedUp(preview.file.exportedAt)
       setPreview(null)
       ui.toast('Đã gộp. Nhớ gửi ngược lại cho máy kia để 2 máy giống nhau.')
     } catch (err) {

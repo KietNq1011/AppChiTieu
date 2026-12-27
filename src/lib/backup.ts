@@ -367,6 +367,22 @@ export function transactionsToCSV(txs: Transaction[], categories: Category[], wa
   return '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n')
 }
 
+/** Điện thoại: mở bảng chia sẻ (Zalo, Messenger, Drive…); máy tính hoặc không hỗ trợ: tải file về */
+export async function shareOrDownload(name: string, content: string, title: string): Promise<'shared' | 'cancelled' | 'downloaded'> {
+  const file = new File([content], name, { type: 'application/json' })
+  const touch = window.matchMedia?.('(pointer: coarse)').matches
+  if (touch && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title })
+      return 'shared'
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+    }
+  }
+  downloadFile(name, content, 'application/json')
+  return 'downloaded'
+}
+
 export function downloadFile(filename: string, content: string, mime: string): void {
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
   const a = document.createElement('a')

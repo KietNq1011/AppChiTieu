@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Bill, Transaction } from '../db'
+import { BackupBanner } from '../components/BackupReminder'
 import { BillRow, BillSheets, type BillSheetState } from '../components/Bills'
 import { MonthPicker, TopBar, EmptyState } from '../components/Controls'
 import { Icon, StatusIcon } from '../components/Icon'
@@ -90,6 +91,7 @@ export function Overview({ month, setMonth }: { month: string; setMonth: (m: str
       />
       <main>
         <SheetSyncBanner />
+        <BackupBanner />
         {install && (
           <div className="banner">
             <span>Cài ứng dụng vào màn hình chính để dùng offline.</span>

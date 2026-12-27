@@ -102,7 +102,9 @@ Khi mở qua `http://192.168.x.x` (lệnh `dev:phone`), app vẫn dùng được
 ## Dữ liệu
 
 - Lưu trong IndexedDB của trình duyệt, trên từng thiết bị. Không có server riêng. Đồng bộ giữa các máy: tự động qua Google Sheet (cần đăng nhập Gmail) hoặc thủ công bằng file (xem dưới).
-- Xóa dữ liệu trình duyệt / gỡ app = mất dữ liệu → dùng **Cài đặt → Xuất sao lưu** định kỳ.
+- Xóa dữ liệu trình duyệt / gỡ app = mất dữ liệu → dùng **Cài đặt → Xuất sao lưu** định kỳ (điện thoại mở bảng chia sẻ, máy tính tải file về).
+- **Nhắc sao lưu:** thanh nhắc ở Tổng quan khi đã quá hạn (mặc định 7 ngày; chọn Mỗi tuần / Mỗi tháng / Tắt trong Cài đặt → Dữ liệu) **và** có thay đổi chưa sao lưu. **Để sau** = nhắc lại sau 3 ngày. Không nhắc khi đang bật đồng bộ Google Sheet. Chỉ nhắc khi mở app (không có thông báo đẩy).
+  Tính là đã sao lưu: xuất file sao lưu, **Gửi dữ liệu sang máy khác**, khôi phục từ file. App chỉ biết file đã được tải về / chia sẻ, không biết file còn được giữ hay không. Lần sao lưu nhớ riêng trên từng máy (`localStorage`).
 - iOS Safari có thể xóa dữ liệu của web **chưa cài** sau một thời gian không dùng; cài vào màn hình chính để giảm rủi ro này.
 - Số tiền lưu dạng số nguyên (đồng). Ngày lưu dạng `YYYY-MM-DD` theo giờ địa phương.
 
@@ -153,6 +155,7 @@ src/
     search.ts           So khớp từ khóa: không dấu, nhiều từ, số tiền (thuần, có test)
     undo.ts             Xóa giao dịch có hoàn tác (giữ uid, thắng dấu xóa khi đã đồng bộ)
     budgetAlert.ts      Thông báo chạm/vượt hạn mức sau khi ghi khoản chi
+    backupReminder.ts   Nhắc sao lưu: lần gần nhất, còn gì chưa sao lưu, khi nào nhắc (phần tính toán thuần, có test)
     theme.ts            Giao diện Sáng / Tối / Theo máy
     format.ts           Định dạng VND, đọc số tiền gõ tắt, bỏ dấu, ngày tháng (có test)
     backup.ts           Sao lưu / khôi phục JSON v5 (nhận cả v1–v4; có kiểm tra dữ liệu), xuất CSV (có test)
@@ -171,7 +174,7 @@ src/
 ```bash
 npm test                          # unit test
 npm run test:e2e                  # chạy app trên Chrome thật (ẩn), khoảng 2 phút
-npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, category, everyday, file-sync, google-sheet
+npm run test:e2e -- google-sheet  # chỉ 1 bài: trip, bills, carry, iphone, layout, undo, category, everyday, backup, file-sync, google-sheet
 ```
 
 Bài `google-sheet` dùng Google giả chạy trên máy, không gọi Google thật. Chrome ở chỗ khác thì đặt biến `CHROME_PATH`.
